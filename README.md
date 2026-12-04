@@ -3,10 +3,10 @@
 A GNOME Shell extension that shows usage limits of AI coding agents (Codex, Cursor, OpenCode Go) in the Ubuntu top bar.
 
 ```
-Cx 87%   Cu 6%   Go 100%
+Cx 87%   Cu 7% · 6%   Go 100%
 ```
 
-For each agent the panel shows its most constrained limit window. The color reflects usage: green, yellow (from 70% by default) and red (from 90%, or when a limit is exhausted). Clicking the indicator opens a menu with details:
+For agents whose windows are nested (Codex, OpenCode Go: hitting any window stops the agent) the panel shows the most constrained window. Cursor has two separate pools, Cursor models and other models, so both are shown. Each number has its own color reflects usage: green, yellow (from 70% by default) and red (from 90%, or when a limit is exhausted). Clicking the indicator opens a menu with details:
 
 - every limit window of the agent (5 hours, week, month, billing period) with a progress bar;
 - time until each window resets;
@@ -27,7 +27,7 @@ Data refreshes on a timer (every 60 seconds by default) and when the menu is ope
 | Agent | Source | Shown |
 |-------|--------|-------|
 | Codex | `chatgpt.com/backend-api/wham/usage` with the token from `~/.codex/auth.json`. If the API is unavailable, the latest `rate_limits` event from `~/.codex/sessions/**.jsonl` | 5-hour and weekly windows, credits |
-| Cursor | `api2.cursor.sh`, `DashboardService/GetCurrentPeriodUsage` and `GetPlanInfo`, with the token from `~/.config/cursor/auth.json` (created by `agent login`) | included usage for the billing period: Cursor models, other models and total, team spend limit, plan |
+| Cursor | `api2.cursor.sh`, `DashboardService/GetCurrentPeriodUsage` and `GetPlanInfo`, with the token from `~/.config/cursor/auth.json` (created by `agent login`) | included usage for the billing period: Cursor models and other models, team spend limit, plan |
 | OpenCode Go | `opencode api GET /api/experimental/usage/limits`, the local OpenCode server; no token handling | 5-hour, weekly and monthly windows, OpenCode Console budgets |
 
 Tokens are read locally on every poll and sent only to the API of the agent they belong to. The extension never logs or stores them.
@@ -102,7 +102,7 @@ scripts/       build, packaging, installation
 ### Adding an agent
 
 1. Add the id to `AgentId` in `src/core/types.ts`.
-2. Create `src/providers/<agent>.ts` exporting a `Provider`. It returns `AgentLimits` with one `LimitWindow` per limit window and throws `ProviderError` with kind `not-installed`, `unauthorized` or `error` for expected failures. The provider talks to the outside world only through `ProviderContext`.
+2. Create `src/providers/<agent>.ts` exporting a `Provider`. It returns `AgentLimits` with one `LimitWindow` per limit window (set `separatePools` when the windows are independent quotas) and throws `ProviderError` with kind `not-installed`, `unauthorized` or `error` for expected failures. The provider talks to the outside world only through `ProviderContext`.
 3. Register it in `src/providers/index.ts` and add the id to the `enabled-agents` default in the schema.
 4. Add an anonymized fixture and tests in `tests/providers.test.ts`.
 

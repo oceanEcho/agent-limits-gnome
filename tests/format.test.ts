@@ -40,11 +40,20 @@ describe('format', () => {
         expect(levelOf(win(5, true), t)).toBe('crit');
     });
 
-    it('builds panel segments', () => {
-        const data: AgentLimits = { agent: 'cursor', windows: [win(12.6), win(71)], notes: [], updatedAt: 0 };
-        expect(panelSegment({ agent: 'cursor', title: 'Cursor', short: 'Cu', data, stale: false }, t))
-            .toEqual({ short: 'Cu', text: '71%', level: 'warn', stale: false });
-        expect(panelSegment({ agent: 'cursor', title: 'Cursor', short: 'Cu', stale: false, failure: { kind: 'error', message: 'x' } }, t).text)
-            .toBe('!');
+    it('shows only the worst window of nested limits', () => {
+        const data: AgentLimits = { agent: 'codex', windows: [win(12.6), win(71)], notes: [], updatedAt: 0 };
+        expect(panelSegment({ agent: 'codex', title: 'Codex', short: 'Cx', data, stale: false }, t))
+            .toEqual({ short: 'Cx', parts: [{ text: '71%', level: 'warn' }], stale: false });
+    });
+
+    it('shows every window of separate pools', () => {
+        const data: AgentLimits = { agent: 'cursor', windows: [win(6.7), win(95)], separatePools: true, notes: [], updatedAt: 0 };
+        expect(panelSegment({ agent: 'cursor', title: 'Cursor', short: 'Cu', data, stale: false }, t).parts)
+            .toEqual([{ text: '7%', level: 'ok' }, { text: '95%', level: 'crit' }]);
+    });
+
+    it('marks failures without data', () => {
+        const state = { agent: 'cursor' as const, title: 'Cursor', short: 'Cu', stale: false, failure: { kind: 'error' as const, message: 'x' } };
+        expect(panelSegment(state, t).parts).toEqual([{ text: '!', level: 'unknown' }]);
     });
 });

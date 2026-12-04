@@ -9,7 +9,6 @@ const DASHBOARD_URL = 'https://cursor.com/dashboard?tab=usage';
 interface PeriodUsage {
     billingCycleEnd?: string;
     planUsage?: {
-        totalPercentUsed?: number;
         autoPercentUsed?: number;
         apiPercentUsed?: number;
     };
@@ -33,7 +32,6 @@ export function parseCursorUsage(usage: PeriodUsage, plan: PlanInfo | null, now:
         if (percent !== undefined)
             windows.push({ id, label, percent, resetsAt, limited: percent >= 100 });
     };
-    add('total', 'Billing period total', usage.planUsage?.totalPercentUsed);
     add('auto', 'Cursor models', usage.planUsage?.autoPercentUsed);
     add('api', 'Other models', usage.planUsage?.apiPercentUsed);
 
@@ -48,6 +46,7 @@ export function parseCursorUsage(usage: PeriodUsage, plan: PlanInfo | null, now:
         agent: 'cursor',
         plan: plan?.planInfo?.planName,
         windows,
+        separatePools: true,
         notes,
         usageUrl: DASHBOARD_URL,
         updatedAt: now,

@@ -37,6 +37,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, test, build and zip packaging. C
 - Everything created in `enable()` is released in `disable()`: timers, signal handlers, network requests (`GioContext.destroy()`), widgets.
 - The indicator holds a `PanelMenu.Button` by composition rather than inheritance. Do not add class fields to GObject subclasses: field initializers run after `_init` and overwrite values set there.
 - Agent tokens are never logged and never end up in error messages, caches or fixtures. Fixtures in `tests/fixtures/` are anonymized (email, user_id, account_id and organization ids replaced).
+- The panel shows the worst window of an agent, or every window when `AgentLimits.separatePools` is set (independent quotas, such as Cursor models and other models in Cursor).
 - Providers report expected failures with `ProviderError`: `not-installed` (the agent is hidden from the panel), `unauthorized` (data is dropped, the menu says what to do), `error` (previous data stays, marked as outdated).
 - Everything in the repository is in English: UI strings, messages, comments, documentation.
 - New logic in `core/` and `providers/` is covered by tests in `tests/`.
@@ -56,6 +57,6 @@ Tests have their own `tests/tsconfig.json` with Node types; the main tsconfig ha
 ## Agent API notes
 
 - Codex: `GET https://chatgpt.com/backend-api/wham/usage` with headers `Authorization: Bearer <tokens.access_token>` and `ChatGPT-Account-Id: <tokens.account_id>`. Windows are in `rate_limit.primary_window` and `secondary_window`; `reset_at` is in seconds. The fallback source is `payload.rate_limits` events in `~/.codex/sessions/YYYY/MM/DD/*.jsonl` (`window_minutes`, `resets_at` in seconds).
-- Cursor: Connect JSON, `POST https://api2.cursor.sh/aiserver.v1.DashboardService/<Method>` with body `{}` and `Connect-Protocol-Version: 1`. Token: `accessToken` from `~/.config/cursor/auth.json`. Money amounts are in cents; timestamps are strings in milliseconds.
+- Cursor: Connect JSON, `POST https://api2.cursor.sh/aiserver.v1.DashboardService/<Method>` with body `{}` and `Connect-Protocol-Version: 1`. Token: `accessToken` from `~/.config/cursor/auth.json`. `planUsage.autoPercentUsed` is the "Cursor Models" pool and `apiPercentUsed` the "Other Models" pool of the dashboard. Money amounts are in cents; timestamps are strings in milliseconds.
 - OpenCode Go: `opencode api GET /api/experimental/usage/limits` (operation `experimental.usage.limits` in the local server's `/openapi.json`). `data: null` means the user is not signed in to OpenCode Console. `resetsAt` is in milliseconds.
 - These APIs are internal and may change. When a response format changes, first update the fixture with a real (anonymized) response, then the parser.

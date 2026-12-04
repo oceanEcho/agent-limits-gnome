@@ -14,6 +14,11 @@ export interface AgentLimits {
     agent: AgentId;
     plan?: string;
     windows: LimitWindow[];
+    /**
+     * True when windows are separate pools (exhausting one leaves the others usable),
+     * so the panel shows each of them instead of only the worst one.
+     */
+    separatePools?: boolean;
     notes: string[];
     usageUrl?: string;
     /** When the underlying data was produced, epoch ms. */

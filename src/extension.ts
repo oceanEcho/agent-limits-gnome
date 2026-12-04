@@ -111,14 +111,21 @@ class LimitsIndicator {
         }
         for (const state of visible) {
             const seg = panelSegment(state, this.thresholds);
-            const classes = ['agent-limits-segment', `agent-limits-${seg.level}`];
-            if (seg.stale)
-                classes.push('agent-limits-stale');
-            this.box.add_child(new St.Label({
-                text: `${seg.short} ${seg.text}`,
-                style_class: classes.join(' '),
+            const group = new St.BoxLayout({
+                style_class: `agent-limits-segment${seg.stale ? ' agent-limits-stale' : ''}`,
                 y_align: Clutter.ActorAlign.CENTER,
-            }));
+            });
+            group.add_child(new St.Label({ text: `${seg.short} `, y_align: Clutter.ActorAlign.CENTER }));
+            seg.parts.forEach((part, i) => {
+                if (i > 0)
+                    group.add_child(new St.Label({ text: ' · ', style_class: 'agent-limits-unknown', y_align: Clutter.ActorAlign.CENTER }));
+                group.add_child(new St.Label({
+                    text: part.text,
+                    style_class: `agent-limits-${part.level}`,
+                    y_align: Clutter.ActorAlign.CENTER,
+                }));
+            });
+            this.box.add_child(group);
         }
     }
 

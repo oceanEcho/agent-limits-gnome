@@ -31,21 +31,24 @@ export function levelOf(window: LimitWindow | undefined, t: Thresholds): Level {
     return 'ok';
 }
 
-export interface PanelSegment {
-    short: string;
+export interface PanelPart {
     text: string;
     level: Level;
+}
+
+export interface PanelSegment {
+    short: string;
+    parts: PanelPart[];
     stale: boolean;
 }
 
 export function panelSegment(state: AgentState, t: Thresholds): PanelSegment {
-    const worst = state.data ? worstWindow(state.data) : undefined;
-    return {
-        short: state.short,
-        text: worst ? formatPercent(worst.percent) : state.failure ? '!' : '…',
-        level: levelOf(worst, t),
-        stale: state.stale,
-    };
+    const data = state.data;
+    const shown = !data ? [] : data.separatePools ? data.windows : [worstWindow(data)].filter(w => w !== undefined);
+    const parts = shown.length
+        ? shown.map(w => ({ text: formatPercent(w.percent), level: levelOf(w, t) }))
+        : [{ text: state.failure ? '!' : '…', level: 'unknown' as const }];
+    return { short: state.short, parts, stale: state.stale };
 }
 
 export function formatPercent(percent: number): string {

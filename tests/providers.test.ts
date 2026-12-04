@@ -60,10 +60,10 @@ describe('cursor', () => {
         const result = await cursorProvider.fetch(ctx);
         expect(requests.every(r => r.headers?.Authorization === 'Bearer cu-token')).toBe(true);
         expect(result.plan).toBe('Team');
-        expect(result.windows.map(w => [w.id, Math.round(w.percent), w.resetsAt])).toEqual([
-            ['total', 5, 1798952924000],
-            ['auto', 6, 1798952924000],
-            ['api', 1, 1798952924000],
+        expect(result.separatePools).toBe(true);
+        expect(result.windows.map(w => [w.label, Math.round(w.percent), w.resetsAt])).toEqual([
+            ['Cursor models', 6, 1798952924000],
+            ['Other models', 1, 1798952924000],
         ]);
         expect(result.notes).toEqual(['Team limit: $52.58 of $1300.00']);
     });
