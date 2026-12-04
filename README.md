@@ -27,7 +27,7 @@ Data refreshes on a timer (every 60 seconds by default) and when the menu is ope
 | Agent | Source | Shown |
 |-------|--------|-------|
 | Codex | `chatgpt.com/backend-api/wham/usage` with the token from `~/.codex/auth.json`. If the API is unavailable, the latest `rate_limits` event from `~/.codex/sessions/**.jsonl` | 5-hour and weekly windows, credits |
-| Cursor | `api2.cursor.sh`, `DashboardService/GetCurrentPeriodUsage` and `GetPlanInfo`, with the token from `~/.config/cursor/auth.json` (created by `agent login`) | billing period usage (total, Auto, API models), team spend limit, plan |
+| Cursor | `api2.cursor.sh`, `DashboardService/GetCurrentPeriodUsage` and `GetPlanInfo`, with the token from `~/.config/cursor/auth.json` (created by `agent login`) | included usage for the billing period: Cursor models, other models and total, team spend limit, plan |
 | OpenCode Go | `opencode api GET /api/experimental/usage/limits`, the local OpenCode server; no token handling | 5-hour, weekly and monthly windows, OpenCode Console budgets |
 
 Tokens are read locally on every poll and sent only to the API of the agent they belong to. The extension never logs or stores them.

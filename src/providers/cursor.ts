@@ -34,8 +34,8 @@ export function parseCursorUsage(usage: PeriodUsage, plan: PlanInfo | null, now:
             windows.push({ id, label, percent, resetsAt, limited: percent >= 100 });
     };
     add('total', 'Billing period total', usage.planUsage?.totalPercentUsed);
-    add('auto', 'Auto / Composer', usage.planUsage?.autoPercentUsed);
-    add('api', 'API models', usage.planUsage?.apiPercentUsed);
+    add('auto', 'Cursor models', usage.planUsage?.autoPercentUsed);
+    add('api', 'Other models', usage.planUsage?.apiPercentUsed);
 
     const notes: string[] = [];
     const spend = usage.spendLimitUsage;
