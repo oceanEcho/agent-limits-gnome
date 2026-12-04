@@ -1,10 +1,13 @@
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
 import { build } from 'esbuild';
 
 const outdir = 'dist';
-rmSync(outdir, { recursive: true, force: true });
-mkdirSync(outdir);
+// Empty dist/ instead of removing it: the running extension watches files inside it.
+mkdirSync(outdir, { recursive: true });
+for (const entry of readdirSync(outdir))
+    rmSync(join(outdir, entry), { recursive: true, force: true });
 
 const common = {
     bundle: true,
@@ -15,7 +18,7 @@ const common = {
     logLevel: 'info',
 };
 
-await build({ ...common, entryPoints: ['src/extension.ts', 'src/prefs.ts'], outdir });
+await build({ ...common, entryPoints: ['src/extension.ts', 'src/app.ts', 'src/prefs.ts'], outdir });
 await build({ ...common, entryPoints: ['src/cli.ts'], outfile: 'build/cli.js' });
 
 cpSync('static', outdir, { recursive: true });

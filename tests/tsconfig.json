@@ -3,5 +3,6 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": [".", "../src/core", "../src/providers"]
+  "include": [".", "../src/core", "../src/providers"],
+  "exclude": ["gjs"]
 }

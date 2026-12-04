@@ -51,7 +51,7 @@ pnpm zip
 gnome-extensions install --force agent-limits@oceanEcho.github.io.shell-extension.zip
 ```
 
-Then log out and back in: on Wayland, GNOME Shell picks up new and changed extensions only at login. After that, enable the extension:
+Then log out and back in once (on Wayland, GNOME Shell discovers new extensions only at login) and enable the extension:
 
 ```sh
 gnome-extensions enable agent-limits@oceanEcho.github.io
@@ -59,7 +59,25 @@ gnome-extensions enable agent-limits@oceanEcho.github.io
 
 CI also builds the zip and publishes it as a build artifact.
 
-For development, it is more convenient to symlink `dist/` instead; after each build, just log in again:
+### Updating without logging out
+
+`extension.js` is only a small loader. Everything else lives in `app.js`, which the loader reloads whenever the file changes. Updating is the same two commands, and the new version starts within a few seconds:
+
+```sh
+git pull && pnpm zip
+gnome-extensions install --force agent-limits@oceanEcho.github.io.shell-extension.zip
+```
+
+If the new version fails to load, the previous one keeps running and a notification says so (details in the journal). The menu also has a "Reload extension" item.
+
+| Change | Applies |
+|--------|---------|
+| Settings window | immediately |
+| `~/.config/agent-limits/agents.json`, agent scripts, `style.css` | when the file is saved |
+| Extension code, `app.css`, new settings keys | on the next update as above, no relogin |
+| `extension.js` (the loader), `metadata.json` | after logging out and back in (rare; mentioned in release notes) |
+
+For development, symlink `dist/` into the extensions directory once; after that every `pnpm build` reloads the running extension. Switching an existing installation to the symlink takes one "Reload extension" or one more build.
 
 ```sh
 pnpm install-ext
@@ -75,9 +93,22 @@ Open the preferences from the indicator menu or with `gnome-extensions prefs age
 - notifications on or off;
 - which agents to show, built-in and custom.
 
+## Custom styles
+
+`~/.config/agent-limits/style.css` is loaded after the extension's own stylesheet and applied on save. For example, wider spacing in the panel and different colors:
+
+```css
+.agent-limits-panel { spacing: 1em; }
+.agent-limits-ok { color: #8ff0a4; }
+.agent-limits-warn { color: #ffbe6f; }
+.agent-limits-crit { color: #ff7b63; }
+```
+
+The class names are in [`static/app.css`](static/app.css). Ring colors are drawn with Cairo and follow the same levels, but not the CSS colors.
+
 ## Custom agents
 
-Agents that are not built in, or built-in ones whose data source changed (a new subscription, a new API), can be added without touching the extension: list them in `~/.config/agent-limits/agents.json` and give each one a command that prints its usage as JSON. The file is read on every poll, so changes show up within a minute, with no relogin.
+Agents that are not built in, or built-in ones whose data source changed (a new subscription, a new API), can be added without touching the extension: list them in `~/.config/agent-limits/agents.json` and give each one a command that prints its usage as JSON. Changes to the file or the scripts apply as soon as they are saved.
 
 ```json
 {
@@ -151,13 +182,17 @@ repository (github.com/oceanEcho/agent-limits-gnome, or a local clone of it).
    with the agent's own usage page or command.
 ```
 
-The extension picks the agent up on the next poll. If the source stops working later (an API change, a new plan), ask an agent to fix the script the same way.
+The extension picks the agent up as soon as `agents.json` is saved. If the source stops working later (an API change, a new plan), ask an agent to fix the script the same way.
 
 ## Development
 
 ```sh
 pnpm typecheck   # type checks: extension code (GJS) and tests (Node)
-pnpm test        # vitest: providers against fixtures and a fake context
+pnpm test        # vitest: core logic and providers against fixtures and a fake context
+pnpm test:coverage  # the same with a coverage report and thresholds
+pnpm test:gjs    # real GLib/Gio/Soup code (GioContext, directory watching) under gjs
+pnpm test:shell  # end-to-end in a headless GNOME Shell 50: hot reload, live config, rollback
+pnpm test:all    # everything above
 pnpm build       # builds into dist/
 pnpm probe       # runs all providers, including agents.json, in gjs against real data and prints JSON
 pnpm probe cursor claude-code   # only the given agents
@@ -191,13 +226,18 @@ src/
   core/        types, polling with timeouts and caching, formatting, pace forecast, notification rules; no GI imports
   providers/   one module per agent
   io/gio.ts    ProviderContext implementation on Soup 3 and Gio
-  ui/          progress ring icon (Cairo) and hover tooltip
-  extension.ts panel indicator and menu
+  io/watch.ts  debounced directory monitor
+  ui/          progress ring icon (Cairo), hover tooltip, stylesheet loading
+  extension.ts loader: imports app.js and reloads it when it changes
+  host.ts      the contract between the loader and app.js
+  app.ts       panel indicator, menu, notifications, config watching
   prefs.ts     preferences window (Adw)
   cli.ts       debug run of all providers (pnpm probe)
-static/        metadata.json, stylesheet.css, GSettings schema
+static/        metadata.json, app.css, GSettings schema
 examples/      demo custom agent: agents.json and a script
 tests/         vitest tests and anonymized API response fixtures
+  gjs/         tests run under gjs (pnpm test:gjs)
+  shell/       headless GNOME Shell end-to-end test (pnpm test:shell)
 scripts/       build, packaging, installation, headless preview
 ```
 

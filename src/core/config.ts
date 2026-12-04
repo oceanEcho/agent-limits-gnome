@@ -21,8 +21,13 @@ export interface AgentsConfig {
 const FAILURE_KINDS: FailureKind[] = ['not-installed', 'unauthorized', 'error'];
 const MAX_MESSAGE = 200;
 
+/** `~/.config/agent-limits`: agents.json, style.css and agent scripts. */
+export function configDir(home: string, xdgConfigHome: string | null): string {
+    return `${xdgConfigHome || `${home}/.config`}/agent-limits`;
+}
+
 export function configPath(home: string, xdgConfigHome: string | null): string {
-    return `${xdgConfigHome || `${home}/.config`}/agent-limits/agents.json`;
+    return `${configDir(home, xdgConfigHome)}/agents.json`;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

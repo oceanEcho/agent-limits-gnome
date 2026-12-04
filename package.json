@@ -7,6 +7,10 @@
     "build": "node scripts/build.mjs",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
     "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "test:gjs": "node scripts/test-gjs.mjs",
+    "test:shell": "pnpm zip && tests/shell/run.sh",
+    "test:all": "pnpm typecheck && pnpm test:coverage && pnpm test:gjs && pnpm test:shell",
     "probe": "pnpm build && gjs -m build/cli.js",
     "preview": "scripts/preview/preview.sh",
     "zip": "pnpm build && scripts/pack.sh",
@@ -28,6 +32,7 @@
     "@girs/gnome-shell": "50.0.4",
     "@girs/soup-3.0": "^4.9.0",
     "@types/node": "^26.6.11",
+    "@vitest/coverage-v8": "^5.1.2",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

@@ -15,10 +15,11 @@ jobs:
         with:
           node-version: 24
           cache: pnpm
-      - run: sudo apt-get update && sudo apt-get install -y libglib2.0-bin zip
+      - run: sudo apt-get update && sudo apt-get install -y libglib2.0-bin zip gjs gir1.2-soup-3.0
       - run: pnpm install --frozen-lockfile
       - run: pnpm typecheck
-      - run: pnpm test
+      - run: pnpm test:coverage
+      - run: pnpm test:gjs
       - run: pnpm build
       - run: scripts/pack.sh
       - uses: actions/upload-artifact@v4
