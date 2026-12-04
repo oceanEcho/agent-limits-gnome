@@ -8,11 +8,13 @@ import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import { formatPercent, formatReset, levelOf, panelSegment, type Thresholds } from './core/format.js';
+import { formatPercent, formatReset, levelOf, panelSegment, type PanelPart, type Thresholds } from './core/format.js';
 import { Poller } from './core/poller.js';
 import type { AgentId, AgentState, LimitWindow } from './core/types.js';
 import { GioContext } from './io/gio.js';
 import { providers } from './providers/index.js';
+import { ringIcon } from './ui/ringIcon.js';
+import { HoverTooltip } from './ui/tooltip.js';
 
 /** Must match `.agent-limits-bar` width in stylesheet.css. */
 const BAR_WIDTH_PX = 280;
@@ -30,6 +32,7 @@ class LimitsIndicator {
     private settingsIds: number[] = [];
     private ctx = new GioContext();
     private poller = new Poller(providers);
+    private tooltip = new HoverTooltip();
     private states: AgentState[] = [];
     private timerId: number | null = null;
     private busy = false;
@@ -44,6 +47,8 @@ class LimitsIndicator {
         Main.panel.addToStatusArea(extension.uuid, this.button);
 
         this.menu.connect('open-state-changed', (_menu, open) => {
+            if (open)
+                this.tooltip.hide();
             if (open && Date.now() - this.lastPoll > MENU_REFRESH_AGE_MS)
                 void this.refresh();
             return undefined;
@@ -53,6 +58,8 @@ class LimitsIndicator {
             this.settings.connect('changed::enabled-agents', () => void this.refresh()),
             this.settings.connect('changed::warn-threshold', () => this.render()),
             this.settings.connect('changed::crit-threshold', () => this.render()),
+            this.settings.connect('changed::panel-style', () => this.renderPanel()),
+            this.settings.connect('changed::show-ring-numbers', () => this.renderPanel()),
         ];
 
         this.render();
@@ -103,30 +110,78 @@ class LimitsIndicator {
     }
 
     private renderPanel(): void {
+        this.tooltip.hide();
         this.box.destroy_all_children();
         const visible = this.states.filter(s => s.failure?.kind !== 'not-installed');
         if (visible.length === 0) {
             this.box.add_child(new St.Label({ text: 'AI', y_align: Clutter.ActorAlign.CENTER }));
             return;
         }
+        const rings = this.settings.get_string('panel-style') === 'rings';
+        const numbers = !rings || this.settings.get_boolean('show-ring-numbers');
         for (const state of visible) {
             const seg = panelSegment(state, this.thresholds);
             const group = new St.BoxLayout({
                 style_class: `agent-limits-segment${seg.stale ? ' agent-limits-stale' : ''}`,
                 y_align: Clutter.ActorAlign.CENTER,
+                reactive: true,
+                track_hover: true,
             });
-            group.add_child(new St.Label({ text: `${seg.short} `, y_align: Clutter.ActorAlign.CENTER }));
-            seg.parts.forEach((part, i) => {
-                if (i > 0)
-                    group.add_child(new St.Label({ text: ' · ', style_class: 'agent-limits-unknown', y_align: Clutter.ActorAlign.CENTER }));
-                group.add_child(new St.Label({
-                    text: part.text,
-                    style_class: `agent-limits-${part.level}`,
-                    y_align: Clutter.ActorAlign.CENTER,
-                }));
+            if (rings) {
+                const icon = ringIcon(state.data?.windows ?? [], this.thresholds, seg.stale);
+                icon.y_align = Clutter.ActorAlign.CENTER;
+                group.add_child(icon);
+            } else {
+                group.add_child(new St.Label({ text: `${seg.short} `, y_align: Clutter.ActorAlign.CENTER }));
+            }
+            if (numbers)
+                this.addParts(group, seg.parts, rings);
+            group.connect('notify::hover', () => {
+                if (group.hover && !this.menu.isOpen)
+                    this.tooltip.show(group, box => this.fillTooltip(box, state));
+                else
+                    this.tooltip.hide();
             });
             this.box.add_child(group);
         }
+    }
+
+    private addParts(group: St.BoxLayout, parts: PanelPart[], compact: boolean): void {
+        const extra = compact ? ' agent-limits-ring-number' : '';
+        parts.forEach((part, i) => {
+            if (i > 0) {
+                group.add_child(new St.Label({
+                    text: compact ? '·' : ' · ',
+                    style_class: `agent-limits-unknown${extra}`,
+                    y_align: Clutter.ActorAlign.CENTER,
+                }));
+            }
+            group.add_child(new St.Label({
+                text: compact ? part.text.replace('%', '') : part.text,
+                style_class: `agent-limits-${part.level}${extra}`,
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+        });
+    }
+
+    private fillTooltip(box: St.BoxLayout, state: AgentState): void {
+        const plan = state.data?.plan ? ` · ${state.data.plan}` : '';
+        box.add_child(new St.Label({ text: `${state.title}${plan}`, style_class: 'agent-limits-header' }));
+        if (state.failure)
+            box.add_child(new St.Label({ text: state.failure.message, style_class: 'agent-limits-error' }));
+        const now = Date.now();
+        for (const window of state.data?.windows ?? []) {
+            const row = new St.BoxLayout({ style_class: 'agent-limits-tooltip-row' });
+            row.add_child(new St.Label({ text: '●', style_class: `agent-limits-${levelOf(window, this.thresholds)}` }));
+            row.add_child(new St.Label({ text: window.label, style_class: 'agent-limits-tooltip-label' }));
+            row.add_child(new St.Label({ text: formatPercent(window.percent), style_class: 'agent-limits-tooltip-percent' }));
+            const reset = formatReset(window.resetsAt, now);
+            if (reset)
+                row.add_child(new St.Label({ text: reset, style_class: 'agent-limits-dim' }));
+            box.add_child(row);
+        }
+        if (state.data)
+            box.add_child(new St.Label({ text: `Updated at ${timeOf(state.data.updatedAt)}`, style_class: 'agent-limits-dim' }));
     }
 
     private renderMenu(): void {
@@ -214,6 +269,7 @@ class LimitsIndicator {
         for (const id of this.settingsIds)
             this.settings.disconnect(id);
         this.ctx.destroy();
+        this.tooltip.hide();
         this.button.destroy();
     }
 }

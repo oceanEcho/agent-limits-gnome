@@ -10,6 +10,18 @@
       <default>['codex', 'cursor', 'opencode-go']</default>
       <summary>Agents shown in the panel</summary>
     </key>
+    <key name="panel-style" type="s">
+      <choices>
+        <choice value="text"/>
+        <choice value="rings"/>
+      </choices>
+      <default>'text'</default>
+      <summary>Panel style: percentages or nested progress rings</summary>
+    </key>
+    <key name="show-ring-numbers" type="b">
+      <default>true</default>
+      <summary>Show percentages next to the rings</summary>
+    </key>
     <key name="warn-threshold" type="u">
       <range min="1" max="100"/>
       <default>70</default>

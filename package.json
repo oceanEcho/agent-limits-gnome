@@ -8,6 +8,7 @@
     "typecheck": "tsc --noEmit && tsc --noEmit -p tests",
     "test": "vitest run",
     "probe": "pnpm build && gjs -m build/cli.js",
+    "preview": "scripts/preview/preview.sh",
     "zip": "pnpm build && scripts/pack.sh",
     "install-ext": "pnpm build && scripts/install.sh"
   },

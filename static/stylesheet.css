@@ -12,6 +12,41 @@
 .agent-limits-unknown { color: #c0bfbc; }
 .agent-limits-stale { font-style: italic; opacity: 0.6; }
 
+.agent-limits-ring {
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+}
+
+.agent-limits-ring-number {
+  font-size: 0.85em;
+  font-weight: bold;
+}
+
+.agent-limits-tooltip {
+  background-color: rgba(30, 30, 34, 0.96);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 8px 12px;
+  spacing: 4px;
+  color: #ffffff;
+}
+
+.agent-limits-tooltip-row {
+  spacing: 8px;
+}
+
+.agent-limits-tooltip-label {
+  min-width: 120px;
+}
+
+.agent-limits-tooltip-percent {
+  font-feature-settings: "tnum";
+  font-weight: bold;
+  min-width: 40px;
+  text-align: right;
+}
+
 .agent-limits-header {
   font-weight: bold;
 }

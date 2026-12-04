@@ -28,6 +28,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, test, build and zip packaging. C
 - `src/core/` is plain TypeScript with no `gi://` or `resource://` imports: types (`types.ts`), the I/O interface (`io.ts`), polling with a timeout that keeps the last good result (`poller.ts`), formatting (`format.ts`).
 - `src/providers/` has one module per agent. A provider reaches the outside world only through `ProviderContext` (HTTP, reading files, listing directories, finding and running programs), so providers are tested under Node without GNOME.
 - `src/io/gio.ts` is the only `ProviderContext` implementation, built on Soup 3 and Gio.
+- `src/ui/` holds panel widgets: the nested progress ring icon drawn with Cairo (`ringIcon.ts`, geometry in `src/core/rings.ts`) and the hover tooltip (`tooltip.ts`).
 - `src/extension.ts` holds the indicator (`PanelMenu.Button`), the timer and the menu. `src/prefs.ts` is the Adw preferences window; it runs in a separate process and must not import `resource:///org/gnome/shell/ui/*` modules.
 - Build (`scripts/build.mjs`): esbuild bundles `extension.js` and `prefs.js` as ESM, keeping `gi://*` and `resource://*` external. `static/` is copied into `dist/` and the schema is compiled with `glib-compile-schemas`.
 
@@ -52,6 +53,7 @@ Tests have their own `tests/tsconfig.json` with Node types; the main tsconfig ha
 
 - On Wayland a running Shell does not reload extensions. A new or changed version loads only after logging out and back in.
 - Quick check without logging out: `dbus-run-session gnome-shell --devkit --wayland`, and inside the same `dbus-run-session` run `gnome-extensions info agent-limits@oceanEcho.github.io` (expect `State: ACTIVE`). Without the `mutter-devkit` package the nested shell runs windowless.
+- Visual check: install the zip, then `pnpm preview <text|rings> <out-dir> [x y]` screenshots the top bar of a headless shell (`panel.png`), and with coordinates also the whole screen with the pointer hovering there (`hover.png`). Look at the images after any UI change. It uses throwaway settings, a 1600x900 virtual monitor, Mutter's RemoteDesktop API to move the pointer, and owns `org.gnome.SettingsDaemon.MediaKeys` on the private bus because the Shell screenshot API only serves allow-listed names.
 - Logs: `journalctl -o cat /usr/bin/gnome-shell | grep agent-limits`.
 
 ## Agent API notes

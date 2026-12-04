@@ -6,7 +6,11 @@ A GNOME Shell extension that shows usage limits of AI coding agents (Codex, Curs
 Cx 87%   Cu 7% · 6%   Go 100%
 ```
 
-For agents whose windows are nested (Codex, OpenCode Go: hitting any window stops the agent) the panel shows the most constrained window. Cursor has two separate pools, Cursor models and other models, so both are shown. Each number has its own color reflects usage: green, yellow (from 70% by default) and red (from 90%, or when a limit is exhausted). Clicking the indicator opens a menu with details:
+For agents whose windows are nested (Codex, OpenCode Go: hitting any window stops the agent) the panel shows the most constrained window. Cursor has two separate pools, Cursor models and other models, so both are shown. Each number has its own color reflecting usage: green, yellow (from 70% by default) and red (from 90%, or when a limit is exhausted).
+
+There is also a compact **Rings** style: each agent is drawn as nested progress rings, one ring per limit window (outermost first), optionally followed by the same numbers. Codex currently has one ring, Cursor two, OpenCode Go three (5 hours, week, month).
+
+Hovering an agent in either style shows a tooltip with every window, its usage and time until reset. Clicking the indicator opens a menu with details:
 
 - every limit window of the agent (5 hours, week, month, billing period) with a progress bar;
 - time until each window resets;
@@ -60,6 +64,7 @@ pnpm install-ext
 
 Open the preferences from the indicator menu or with `gnome-extensions prefs agent-limits@oceanEcho.github.io`:
 
+- panel style: Text or Rings, and whether to show numbers next to the rings;
 - polling interval (30 to 3600 seconds);
 - yellow and red thresholds;
 - which agents to show.
@@ -84,6 +89,16 @@ dbus-run-session gnome-shell --devkit --wayland
 
 The nested session window appears only when `mutter-devkit` is installed. Without it the shell runs windowless, but you can still query the extension state with `gnome-extensions info` inside the same `dbus-run-session`.
 
+To see the panel without logging out, screenshot a headless shell running the installed extension (settings are throwaway and do not affect your session):
+
+```sh
+pnpm zip && gnome-extensions install --force agent-limits@oceanEcho.github.io.shell-extension.zip
+pnpm preview rings /tmp/agent-limits-preview            # panel.png
+pnpm preview rings /tmp/agent-limits-preview 1300 15    # also hover.png with the pointer at (1300, 15)
+```
+
+The virtual monitor is 1600x900; the indicator sits around x = 1250..1400.
+
 ### Layout
 
 ```
@@ -91,12 +106,13 @@ src/
   core/        types, polling with timeouts and caching, formatting; no GI imports
   providers/   one module per agent
   io/gio.ts    ProviderContext implementation on Soup 3 and Gio
+  ui/          progress ring icon (Cairo) and hover tooltip
   extension.ts panel indicator and menu
   prefs.ts     preferences window (Adw)
   cli.ts       debug run of all providers (pnpm probe)
 static/        metadata.json, stylesheet.css, GSettings schema
 tests/         vitest tests and anonymized API response fixtures
-scripts/       build, packaging, installation
+scripts/       build, packaging, installation, headless preview
 ```
 
 ### Adding an agent

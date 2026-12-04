@@ -59,7 +59,6 @@ export function parseUsageLimits(json: UsageLimits, now: number): AgentLimits {
     const notes = (data.budgets ?? []).map(b => `Budget: ${formatCents(b.spent * 100)} of ${formatCents(b.limit * 100)}`);
     return {
         agent: 'opencode-go',
-        plan: data.go ? 'Go' : undefined,
         windows,
         notes: data.workspace?.name ? [`Workspace: ${data.workspace.name}`, ...notes] : notes,
         usageUrl: data.workspace?.usageURL,
