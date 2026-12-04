@@ -177,9 +177,9 @@ class LimitsIndicator {
         }));
         column.add_child(top);
 
-        const bar = new St.Widget({ style_class: 'agent-limits-bar', layout_manager: new Clutter.BinLayout() });
+        const bar = new St.BoxLayout({ style_class: 'agent-limits-bar', x_align: Clutter.ActorAlign.START });
         const fraction = Math.min(1, Math.max(0, window.percent / 100));
-        const fill = new St.Widget({ style_class: `agent-limits-bar-fill agent-limits-${level}`, x_align: Clutter.ActorAlign.START });
+        const fill = new St.Widget({ style_class: `agent-limits-bar-fill agent-limits-${level}`, x_expand: false });
         fill.set_style(`width: ${Math.round(fraction * BAR_WIDTH_PX)}px;`);
         bar.add_child(fill);
         column.add_child(bar);
