@@ -15,7 +15,7 @@ pnpm install
 pnpm typecheck   # required before committing
 pnpm test        # required before committing
 pnpm build       # dist/ is the built extension
-pnpm probe       # real data from all providers via gjs, JSON on stdout
+pnpm probe       # real data from all providers and agents.json via gjs, JSON on stdout; pass ids to limit
 pnpm zip         # zip for gnome-extensions install
 ```
 
@@ -25,7 +25,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, test, build and zip packaging. C
 
 ## Architecture
 
-- `src/core/` is plain TypeScript with no `gi://` or `resource://` imports: types (`types.ts`), the I/O interface (`io.ts`), polling with a timeout that keeps the last good result (`poller.ts`), formatting (`format.ts`), the pace forecast (`pace.ts`) and the notification rules (`alerts.ts`).
+- `src/core/` is plain TypeScript with no `gi://` or `resource://` imports: types (`types.ts`), the I/O interface (`io.ts`), polling with a timeout that keeps the last good result (`poller.ts`), formatting (`format.ts`), the pace forecast (`pace.ts`), the notification rules (`alerts.ts`) and custom agents from `~/.config/agent-limits/agents.json` (`config.ts`).
 - `src/providers/` has one module per agent. A provider reaches the outside world only through `ProviderContext` (HTTP, reading files, listing directories, finding and running programs), so providers are tested under Node without GNOME.
 - `src/io/gio.ts` is the only `ProviderContext` implementation, built on Soup 3 and Gio.
 - `src/ui/` holds panel widgets: the nested progress ring icon drawn with Cairo (`ringIcon.ts`, geometry in `src/core/rings.ts`) and the hover tooltip (`tooltip.ts`).
@@ -44,6 +44,8 @@ CI (`.github/workflows/ci.yml`) runs typecheck, test, build and zip packaging. C
 - Providers report expected failures with `ProviderError`: `not-installed` (the agent is hidden from the panel), `unauthorized` (data is dropped, the menu says what to do), `error` (previous data stays, marked as outdated).
 - Providers set `LimitWindow.durationMs` whenever the window length is known; the pace forecast needs it together with `resetsAt`.
 - `AlertTracker` treats the first result for a window as a baseline and ignores stale states, so a relogin or a failed poll never produces notifications. Notifications go through one `MessageTray.Source` that is created lazily and destroyed in `disable()`.
+- Agent ids are strings: built-ins plus whatever `agents.json` defines. The extension reloads `agents.json` on every poll and filters out ids listed in the `disabled-agents` setting. A config entry with a built-in id replaces that provider.
+- The `agents.json` format and the command output format are a public contract that users' scripts depend on. Extend them only in backward-compatible ways, and keep `parseConfig`/`parseCommandOutput`, the "Custom agents" section of README.md (including the prompt) and `examples/` in sync.
 - Everything in the repository is in English: UI strings, messages, comments, documentation.
 - New logic in `core/` and `providers/` is covered by tests in `tests/`.
 

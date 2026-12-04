@@ -6,9 +6,9 @@
       <default>60</default>
       <summary>Refresh interval in seconds</summary>
     </key>
-    <key name="enabled-agents" type="as">
-      <default>['codex', 'cursor', 'opencode-go']</default>
-      <summary>Agents shown in the panel</summary>
+    <key name="disabled-agents" type="as">
+      <default>[]</default>
+      <summary>Agents hidden from the panel, built-in or from agents.json</summary>
     </key>
     <key name="panel-style" type="s">
       <choices>

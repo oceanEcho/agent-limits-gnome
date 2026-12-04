@@ -73,7 +73,85 @@ Open the preferences from the indicator menu or with `gnome-extensions prefs age
 - polling interval (30 to 3600 seconds);
 - yellow and red thresholds;
 - notifications on or off;
-- which agents to show.
+- which agents to show, built-in and custom.
+
+## Custom agents
+
+Agents that are not built in, or built-in ones whose data source changed (a new subscription, a new API), can be added without touching the extension: list them in `~/.config/agent-limits/agents.json` and give each one a command that prints its usage as JSON. The file is read on every poll, so changes show up within a minute, with no relogin.
+
+```json
+{
+  "agents": [
+    {
+      "id": "claude-code",
+      "title": "Claude Code",
+      "short": "Cl",
+      "command": ["~/.config/agent-limits/claude-code.sh"],
+      "usageUrl": "https://claude.ai/settings/usage"
+    }
+  ]
+}
+```
+
+| Field | |
+|-------|-|
+| `id` | lowercase letters, digits and dashes. Using `codex`, `cursor` or `opencode-go` replaces that built-in agent (then `title` and `short` may be omitted) |
+| `title` | name in the tooltip and menu |
+| `short` | tag shown in the panel in text style, two or three letters |
+| `command` | program and arguments, run without a shell. A leading `~/` is expanded. Use absolute paths: GNOME Shell does not see the `PATH` of your terminal |
+| `usageUrl` | optional, opened by clicking the agent name in the menu |
+
+The command must finish within 15 seconds and print one JSON object to stdout:
+
+```json
+{
+  "plan": "Max",
+  "windows": [
+    { "id": "session", "label": "5 hours", "percent": 42, "resetsAt": "2026-12-04T15:00:00Z", "durationSeconds": 18000, "limited": false },
+    { "id": "week", "percent": 61, "resetsAt": 1796650000, "durationSeconds": 604800 }
+  ],
+  "separatePools": false,
+  "notes": ["Extra usage: $3.10 of $20"]
+}
+```
+
+- `windows` is required; each window needs `percent` (0..100, may go above 100 on overage). Everything else is optional.
+- `resetsAt` is an ISO 8601 string or a Unix time in seconds or milliseconds. Without `resetsAt` and `durationSeconds` there is no reset time and no pace forecast.
+- `label` defaults to a name derived from `durationSeconds` ("5 hours", "Week", "Month"); `limited` defaults to `percent >= 100`.
+- `separatePools: true` means the windows are independent quotas, so the panel shows each of them instead of only the fullest one.
+- On an expected failure, print `{"error": {"kind": "unauthorized", "message": "Run claude login"}}`. `kind` is `unauthorized` (the agent is signed out; old data is dropped), `not-installed` (the agent is hidden) or `error` (temporary; the last data stays, marked as outdated). A non-zero exit without such an object counts as `error`, with the last line of stderr as the message.
+
+`examples/` has a working demo: copy `demo-agent.sh` and `agents.json` from there into `~/.config/agent-limits/`. Problems with `agents.json` are listed in the Agents section of the preferences and in the Shell journal.
+
+### Prompt for adding an agent
+
+Paste this into the agent you want to track (or any coding agent), replacing the first line:
+
+```text
+Add <agent name, e.g. Claude Code with a Max subscription> to my "Agent Limits" GNOME Shell extension.
+
+The extension runs a command per agent and shows the usage limits that command prints.
+The exact formats are in the "Custom agents" section of README.md in the extension's
+repository (github.com/oceanEcho/agent-limits-gnome, or a local clone of it).
+
+1. Find out where this agent's usage limits come from on this machine: a CLI command, an
+   HTTP API called with credentials the agent stores locally, or its local logs. Prefer
+   sources that report percent used and reset time for each limit window (5 hours, week,
+   month, billing period...). Show me what you found before writing code.
+2. Write ~/.config/agent-limits/<id>.sh (or .py) that prints the JSON object described in
+   the docs: one window per limit, with resetsAt and durationSeconds when known, and
+   {"error": {...}} with kind "unauthorized" when the agent is signed out.
+   - Read-only: never refresh, rewrite or copy credentials.
+   - Never print tokens, cookies or account ids to stdout or stderr; send credentials only
+     to the agent's own API.
+   - Use absolute paths and set PATH inside the script; finish within 15 seconds.
+3. Add an entry to ~/.config/agent-limits/agents.json, keeping existing entries. Create the
+   file as {"agents": [...]} if it does not exist.
+4. Run the script, check the output is valid JSON with plausible numbers, and compare them
+   with the agent's own usage page or command.
+```
+
+The extension picks the agent up on the next poll. If the source stops working later (an API change, a new plan), ask an agent to fix the script the same way.
 
 ## Development
 
@@ -81,7 +159,8 @@ Open the preferences from the indicator menu or with `gnome-extensions prefs age
 pnpm typecheck   # type checks: extension code (GJS) and tests (Node)
 pnpm test        # vitest: providers against fixtures and a fake context
 pnpm build       # builds into dist/
-pnpm probe       # runs all providers in gjs against real data, prints JSON
+pnpm probe       # runs all providers, including agents.json, in gjs against real data and prints JSON
+pnpm probe cursor claude-code   # only the given agents
 pnpm zip         # zip for gnome-extensions install
 ```
 
@@ -103,7 +182,7 @@ pnpm preview rings /tmp/agent-limits-preview            # panel.png
 pnpm preview rings /tmp/agent-limits-preview 1300 15    # also hover.png with the pointer at (1300, 15)
 ```
 
-The virtual monitor is 1600x900; the indicator sits around x = 1250..1400.
+The virtual monitor is 1600x900; the indicator sits around x = 1250..1400. To include custom agents, point `AGENTS_DIR` at a directory with `agents.json` and the scripts it references: `AGENTS_DIR=~/.config/agent-limits pnpm preview rings /tmp/agent-limits-preview`.
 
 ### Layout
 
@@ -117,16 +196,18 @@ src/
   prefs.ts     preferences window (Adw)
   cli.ts       debug run of all providers (pnpm probe)
 static/        metadata.json, stylesheet.css, GSettings schema
+examples/      demo custom agent: agents.json and a script
 tests/         vitest tests and anonymized API response fixtures
 scripts/       build, packaging, installation, headless preview
 ```
 
-### Adding an agent
+### Adding a built-in agent
 
-1. Add the id to `AgentId` in `src/core/types.ts`.
-2. Create `src/providers/<agent>.ts` exporting a `Provider`. It returns `AgentLimits` with one `LimitWindow` per limit window (set `separatePools` when the windows are independent quotas) and throws `ProviderError` with kind `not-installed`, `unauthorized` or `error` for expected failures. The provider talks to the outside world only through `ProviderContext`.
-3. Register it in `src/providers/index.ts` and add the id to the `enabled-agents` default in the schema.
-4. Add an anonymized fixture and tests in `tests/providers.test.ts`.
+Most agents are better added through `agents.json` (see [Custom agents](#custom-agents)). Build one in when it is worth shipping to everyone:
+
+1. Create `src/providers/<agent>.ts` exporting a `Provider`. It returns `AgentLimits` with one `LimitWindow` per limit window (set `separatePools` when the windows are independent quotas) and throws `ProviderError` with kind `not-installed`, `unauthorized` or `error` for expected failures. The provider talks to the outside world only through `ProviderContext`.
+2. Register it in `src/providers/index.ts`.
+3. Add an anonymized fixture and tests in `tests/providers.test.ts`.
 
 ## License
 

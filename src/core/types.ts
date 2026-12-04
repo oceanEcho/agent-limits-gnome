@@ -1,4 +1,5 @@
-export type AgentId = 'codex' | 'cursor' | 'opencode-go';
+/** Built-in ids are 'codex', 'cursor' and 'opencode-go'; agents.json may add any other. */
+export type AgentId = string;
 
 export interface LimitWindow {
     id: string;

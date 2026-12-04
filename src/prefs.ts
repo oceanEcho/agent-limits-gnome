@@ -1,9 +1,11 @@
 import Adw from 'gi://Adw';
 import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
 import Gtk from 'gi://Gtk';
 
 import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/extensions/prefs.js';
 
+import { configPath, mergeProviders, parseConfig, type AgentsConfig } from './core/config.js';
 import { providers } from './providers/index.js';
 
 export default class AgentLimitsPreferences extends ExtensionPreferences {
@@ -52,23 +54,40 @@ export default class AgentLimitsPreferences extends ExtensionPreferences {
         alerts.add(notify);
         page.add(alerts);
 
-        const agents = new Adw.PreferencesGroup({ title: 'Agents' });
-        for (const provider of providers) {
-            const row = new Adw.SwitchRow({ title: provider.title });
-            row.active = settings.get_strv('enabled-agents').includes(provider.id);
+        const path = configPath(GLib.get_home_dir(), GLib.getenv('XDG_CONFIG_HOME'));
+        const config = this.readConfig(path);
+        const agents = new Adw.PreferencesGroup({
+            title: 'Agents',
+            description: config.errors.length
+                ? `Problems in ${path}: ${config.errors.join('; ')}`
+                : `More agents can be added in ${path}, see README`,
+        });
+        for (const provider of mergeProviders(providers, config.agents)) {
+            const custom = config.agents.some(a => a.id === provider.id);
+            const row = new Adw.SwitchRow({ title: provider.title, subtitle: custom ? 'From agents.json' : '' });
+            row.active = !settings.get_strv('disabled-agents').includes(provider.id);
             row.connect('notify::active', () => {
-                const current = settings.get_strv('enabled-agents').filter(id => id !== provider.id);
-                if (row.active)
-                    current.push(provider.id);
-                const order = providers.map(p => p.id as string);
-                current.sort((a, b) => order.indexOf(a) - order.indexOf(b));
-                settings.set_strv('enabled-agents', current);
+                const disabled = settings.get_strv('disabled-agents').filter(id => id !== provider.id);
+                if (!row.active)
+                    disabled.push(provider.id);
+                settings.set_strv('disabled-agents', disabled);
             });
             agents.add(row);
         }
         page.add(agents);
 
         window.add(page);
+    }
+
+    private readConfig(path: string): AgentsConfig {
+        try {
+            const [, bytes] = GLib.file_get_contents(path);
+            return parseConfig(new TextDecoder().decode(bytes), providers);
+        } catch (e) {
+            if (e instanceof GLib.Error && e.matches(GLib.FileError, GLib.FileError.NOENT))
+                return { agents: [], errors: [] };
+            return { agents: [], errors: [String(e)] };
+        }
     }
 
     private spinRow(settings: Gio.Settings, key: string, title: string, min: number, max: number, step: number): Adw.SpinRow {

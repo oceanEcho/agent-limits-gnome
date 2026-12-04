@@ -10,6 +10,7 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 import { AlertTracker, type Alert } from './core/alerts.js';
+import { loadProviders } from './core/config.js';
 import { formatPercent, formatReset, levelOf, panelSegment, type PanelPart, type Thresholds } from './core/format.js';
 import { formatPace, paceOf } from './core/pace.js';
 import { Poller } from './core/poller.js';
@@ -34,9 +35,10 @@ class LimitsIndicator {
     private settings: Gio.Settings;
     private settingsIds: number[] = [];
     private ctx = new GioContext();
-    private poller = new Poller(providers);
+    private poller = new Poller();
     private tooltip = new HoverTooltip();
     private loggedFailures = new Map<AgentId, string>();
+    private loggedConfigErrors = '';
     private alerts = new AlertTracker();
     private source: MessageTray.Source | null = null;
     private states: AgentState[] = [];
@@ -61,7 +63,7 @@ class LimitsIndicator {
         });
         this.settingsIds = [
             this.settings.connect('changed::refresh-interval', () => this.schedule()),
-            this.settings.connect('changed::enabled-agents', () => void this.refresh()),
+            this.settings.connect('changed::disabled-agents', () => void this.refresh()),
             this.settings.connect('changed::warn-threshold', () => this.render()),
             this.settings.connect('changed::crit-threshold', () => this.render()),
             this.settings.connect('changed::panel-style', () => this.renderPanel()),
@@ -96,8 +98,10 @@ class LimitsIndicator {
             return;
         this.busy = true;
         try {
-            const enabled = new Set(this.settings.get_strv('enabled-agents') as AgentId[]);
-            const states = await this.poller.poll(this.ctx, enabled);
+            const { providers: all, errors } = await loadProviders(this.ctx, providers);
+            this.logConfigErrors(errors);
+            const disabled = new Set(this.settings.get_strv('disabled-agents'));
+            const states = await this.poller.poll(this.ctx, all.filter(p => !disabled.has(p.id)));
             if (this.destroyed)
                 return;
             this.logFailureChanges(states);
@@ -130,6 +134,15 @@ class LimitsIndicator {
             urgency: alert.kind === 'exhausted' ? MessageTray.Urgency.HIGH : MessageTray.Urgency.NORMAL,
         });
         this.source.addNotification(notification);
+    }
+
+    private logConfigErrors(errors: string[]): void {
+        const text = errors.join('; ');
+        if (text === this.loggedConfigErrors)
+            return;
+        this.loggedConfigErrors = text;
+        if (text)
+            console.warn(`[agent-limits] agents.json: ${text}`);
     }
 
     private logFailureChanges(states: AgentState[]): void {

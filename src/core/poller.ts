@@ -19,12 +19,11 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
 export class Poller {
     private states = new Map<AgentId, AgentState>();
 
-    constructor(private providers: Provider[], private timeoutMs = PROVIDER_TIMEOUT_MS) {}
+    constructor(private timeoutMs = PROVIDER_TIMEOUT_MS) {}
 
-    async poll(ctx: ProviderContext, enabled: ReadonlySet<AgentId>): Promise<AgentState[]> {
-        const active = this.providers.filter(p => enabled.has(p.id));
-        await Promise.all(active.map(p => this.pollOne(ctx, p)));
-        return active.map(p => this.states.get(p.id)!);
+    async poll(ctx: ProviderContext, providers: readonly Provider[]): Promise<AgentState[]> {
+        await Promise.all(providers.map(p => this.pollOne(ctx, p)));
+        return providers.map(p => this.states.get(p.id)!);
     }
 
     private async pollOne(ctx: ProviderContext, provider: Provider): Promise<void> {

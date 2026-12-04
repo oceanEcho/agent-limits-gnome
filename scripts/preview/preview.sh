@@ -5,6 +5,7 @@
 # Usage: scripts/preview/preview.sh <text|rings> <out-dir> [hover-x hover-y]
 #   <out-dir>/panel.png  the top bar
 #   <out-dir>/hover.png  the whole screen with the pointer at (hover-x, hover-y), if given
+# Set AGENTS_DIR to a directory to use it as ~/.config/agent-limits (agents.json and scripts).
 set -euo pipefail
 
 style=$1
@@ -18,6 +19,7 @@ cfg=$(mktemp -d)
 trap 'rm -rf "$cfg"' EXIT
 # The OpenCode CLI finds its background service through its config directory.
 [[ -d "$HOME/.config/opencode" ]] && ln -s "$HOME/.config/opencode" "$cfg/opencode"
+[[ -n "${AGENTS_DIR:-}" ]] && ln -s "$(realpath "$AGENTS_DIR")" "$cfg/agent-limits"
 
 export XDG_CONFIG_HOME=$cfg GSETTINGS_BACKEND=keyfile
 gsettings set org.gnome.shell enabled-extensions "['$uuid']"

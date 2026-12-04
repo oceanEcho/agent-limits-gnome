@@ -1,0 +1,11 @@
+{
+  "agents": [
+    {
+      "id": "demo",
+      "title": "Demo Agent",
+      "short": "Dm",
+      "command": ["~/.config/agent-limits/demo-agent.sh"],
+      "usageUrl": "https://example.com/usage"
+    }
+  ]
+}
