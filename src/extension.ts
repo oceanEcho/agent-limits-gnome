@@ -130,12 +130,12 @@ class LimitsIndicator {
             this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
         }
         if (this.states.length === 0)
-            this.addText(this.busy || this.lastPoll === 0 ? 'Загрузка…' : 'Нет включённых агентов', 'agent-limits-dim');
+            this.addText(this.busy || this.lastPoll === 0 ? 'Loading…' : 'No agents enabled', 'agent-limits-dim');
 
         if (this.lastPoll)
-            this.addText(`Обновлено в ${timeOf(this.lastPoll)}`, 'agent-limits-dim');
-        this.menu.addAction('Обновить сейчас', () => void this.refresh());
-        this.menu.addAction('Настройки', () => this.extension.openPreferences());
+            this.addText(`Updated at ${timeOf(this.lastPoll)}`, 'agent-limits-dim');
+        this.menu.addAction('Refresh now', () => void this.refresh());
+        this.menu.addAction('Settings', () => this.extension.openPreferences());
     }
 
     private addAgentSection(state: AgentState, now: number): void {
@@ -148,7 +148,7 @@ class LimitsIndicator {
         this.menu.addMenuItem(header);
 
         if (state.failure) {
-            const prefix = state.stale ? 'Устаревшие данные. ' : '';
+            const prefix = state.stale ? 'Outdated data. ' : '';
             this.addText(`${prefix}${state.failure.message}`, 'agent-limits-error');
         }
         for (const window of state.data?.windows ?? [])
@@ -165,7 +165,7 @@ class LimitsIndicator {
         const top = new St.BoxLayout();
         top.add_child(new St.Label({ text: window.label, x_expand: true }));
         top.add_child(new St.Label({
-            text: window.limited ? `${formatPercent(window.percent)} · лимит` : formatPercent(window.percent),
+            text: window.limited ? `${formatPercent(window.percent)} · limit reached` : formatPercent(window.percent),
             style_class: `agent-limits-${level}${stale ? ' agent-limits-stale' : ''}`,
         }));
         column.add_child(top);

@@ -1,38 +1,38 @@
 # Agent Limits
 
-Расширение GNOME Shell, которое показывает в верхней панели Ubuntu лимиты использования AI-агентов для программирования: Codex, Cursor и OpenCode Go.
+A GNOME Shell extension that shows usage limits of AI coding agents (Codex, Cursor, OpenCode Go) in the Ubuntu top bar.
 
 ```
 Cx 87%   Cu 6%   Go 100%
 ```
 
-Для каждого агента в панели выводится самое загруженное окно лимита. Цвет зависит от загрузки: зелёный, жёлтый (по умолчанию с 70%) и красный (с 90% или если лимит исчерпан). По клику открывается меню с подробностями:
+For each agent the panel shows its most constrained limit window. The color reflects usage: green, yellow (from 70% by default) and red (from 90%, or when a limit is exhausted). Clicking the indicator opens a menu with details:
 
-- все окна лимитов агента (5 часов, неделя, месяц, расчётный период) с полосками прогресса;
-- время до сброса каждого окна;
-- тариф, лимиты расходов команды и бюджеты;
-- ссылка на страницу расхода агента (клик по названию агента);
-- кнопки «Обновить сейчас» и «Настройки».
+- every limit window of the agent (5 hours, week, month, billing period) with a progress bar;
+- time until each window resets;
+- plan, team spend limits and budgets;
+- a link to the agent's usage page (click the agent name);
+- "Refresh now" and "Settings" actions.
 
-Данные обновляются по таймеру (по умолчанию раз в 60 секунд) и при открытии меню, если им больше 30 секунд. Если запрос не удался, показываются последние полученные значения с пометкой «устарело».
+Data refreshes on a timer (every 60 seconds by default) and when the menu is opened if it is older than 30 seconds. If a request fails, the last received values are shown and marked as outdated.
 
-## Требования
+## Requirements
 
-- Ubuntu с GNOME Shell 50 (Wayland или X11).
-- Для сборки: Node.js и pnpm, `glib-compile-schemas` (пакет `libglib2.0-bin`).
-- Установленные и авторизованные агенты, лимиты которых нужно показывать. Не установленные агенты в панели не отображаются.
+- Ubuntu with GNOME Shell 50 (Wayland or X11).
+- To build: Node.js, pnpm and `glib-compile-schemas` (package `libglib2.0-bin`).
+- The agents you want to track, installed and signed in. Agents that are not installed are hidden from the panel.
 
-## Источники данных
+## Data sources
 
-| Агент | Откуда берутся данные | Что показывается |
-|-------|-----------------------|------------------|
-| Codex | `chatgpt.com/backend-api/wham/usage` с токеном из `~/.codex/auth.json`. Если API недоступен, используется последнее событие `rate_limits` из `~/.codex/sessions/**.jsonl` | окна 5 часов и неделя, кредиты |
-| Cursor | `api2.cursor.sh`, методы `DashboardService/GetCurrentPeriodUsage` и `GetPlanInfo` с токеном из `~/.config/cursor/auth.json` (создаётся командой `agent login`) | расход за расчётный период (всего, Auto, API-модели), лимит команды, тариф |
-| OpenCode Go | `opencode api GET /api/experimental/usage/limits`, локальный сервер OpenCode, без работы с токенами | окна 5 часов, неделя и месяц, бюджеты OpenCode Console |
+| Agent | Source | Shown |
+|-------|--------|-------|
+| Codex | `chatgpt.com/backend-api/wham/usage` with the token from `~/.codex/auth.json`. If the API is unavailable, the latest `rate_limits` event from `~/.codex/sessions/**.jsonl` | 5-hour and weekly windows, credits |
+| Cursor | `api2.cursor.sh`, `DashboardService/GetCurrentPeriodUsage` and `GetPlanInfo`, with the token from `~/.config/cursor/auth.json` (created by `agent login`) | billing period usage (total, Auto, API models), team spend limit, plan |
+| OpenCode Go | `opencode api GET /api/experimental/usage/limits`, the local OpenCode server; no token handling | 5-hour, weekly and monthly windows, OpenCode Console budgets |
 
-Токены читаются локально при каждом опросе и отправляются только в API того агента, которому принадлежат. Расширение их не логирует и не сохраняет.
+Tokens are read locally on every poll and sent only to the API of the agent they belong to. The extension never logs or stores them.
 
-## Установка
+## Installation
 
 ```sh
 git clone git@github.com:oceanEcho/agent-limits-gnome.git
@@ -42,70 +42,70 @@ pnpm zip
 gnome-extensions install --force agent-limits@oceanEcho.github.io.shell-extension.zip
 ```
 
-После этого выйдите из сессии и войдите снова: на Wayland GNOME Shell подхватывает новые и изменённые расширения только при входе. Затем включите расширение:
+Then log out and back in: on Wayland, GNOME Shell picks up new and changed extensions only at login. After that, enable the extension:
 
 ```sh
 gnome-extensions enable agent-limits@oceanEcho.github.io
 ```
 
-Готовый zip также собирается в CI и доступен как artifact сборки.
+CI also builds the zip and publishes it as a build artifact.
 
-Для разработки удобнее установить симлинк на `dist/`, тогда после каждой сборки достаточно перелогиниться:
+For development, it is more convenient to symlink `dist/` instead; after each build, just log in again:
 
 ```sh
 pnpm install-ext
 ```
 
-## Настройки
+## Settings
 
-Окно настроек открывается из меню виджета или командой `gnome-extensions prefs agent-limits@oceanEcho.github.io`:
+Open the preferences from the indicator menu or with `gnome-extensions prefs agent-limits@oceanEcho.github.io`:
 
-- интервал опроса (от 30 до 3600 секунд);
-- пороги жёлтого и красного цвета;
-- какие агенты показывать.
+- polling interval (30 to 3600 seconds);
+- yellow and red thresholds;
+- which agents to show.
 
-## Разработка
+## Development
 
 ```sh
-pnpm typecheck   # проверка типов: код расширения (GJS) и тесты (Node)
-pnpm test        # vitest: провайдеры на фикстурах и фейковом контексте
-pnpm build       # сборка в dist/
-pnpm probe       # прогон всех провайдеров в gjs на реальных данных, вывод JSON
-pnpm zip         # zip для gnome-extensions install
+pnpm typecheck   # type checks: extension code (GJS) and tests (Node)
+pnpm test        # vitest: providers against fixtures and a fake context
+pnpm build       # builds into dist/
+pnpm probe       # runs all providers in gjs against real data, prints JSON
+pnpm zip         # zip for gnome-extensions install
 ```
 
-Логи расширения: `journalctl -f -o cat /usr/bin/gnome-shell | grep agent-limits`.
+Extension logs: `journalctl -f -o cat /usr/bin/gnome-shell | grep agent-limits`.
 
-Проверить загрузку без перелогина можно во вложенном GNOME Shell:
+To check loading without logging out, run a nested GNOME Shell:
 
 ```sh
 dbus-run-session gnome-shell --devkit --wayland
 ```
 
-Окно вложенной сессии появляется только при установленном `mutter-devkit`. Без него Shell работает без окна, но состояние расширения можно узнать командой `gnome-extensions info` внутри той же `dbus-run-session`.
+The nested session window appears only when `mutter-devkit` is installed. Without it the shell runs windowless, but you can still query the extension state with `gnome-extensions info` inside the same `dbus-run-session`.
 
-### Структура
+### Layout
 
 ```
 src/
-  core/        типы, опрос с таймаутами и кэшем, форматирование; без импортов GI
-  providers/   по модулю на агента
-  io/gio.ts    реализация ProviderContext на Soup 3 и Gio
-  extension.ts индикатор в панели и меню
-  prefs.ts     окно настроек (Adw)
-  cli.ts       отладочный запуск провайдеров (pnpm probe)
-static/        metadata.json, stylesheet.css, GSettings-схема
-tests/         vitest-тесты и обезличенные фикстуры ответов API
-scripts/       сборка, упаковка, установка
+  core/        types, polling with timeouts and caching, formatting; no GI imports
+  providers/   one module per agent
+  io/gio.ts    ProviderContext implementation on Soup 3 and Gio
+  extension.ts panel indicator and menu
+  prefs.ts     preferences window (Adw)
+  cli.ts       debug run of all providers (pnpm probe)
+static/        metadata.json, stylesheet.css, GSettings schema
+tests/         vitest tests and anonymized API response fixtures
+scripts/       build, packaging, installation
 ```
 
-### Как добавить агента
+### Adding an agent
 
-1. Добавьте идентификатор в `AgentId` в `src/core/types.ts`.
-2. Создайте `src/providers/<agent>.ts` с экспортом объекта `Provider`. Он возвращает `AgentLimits` с одним `LimitWindow` на каждое окно лимита, а при ожидаемых сбоях бросает `ProviderError` с видом `not-installed`, `unauthorized` или `error`. С внешним миром провайдер работает только через `ProviderContext`.
-3. Зарегистрируйте провайдер в `src/providers/index.ts` и добавьте идентификатор в значение по умолчанию ключа `enabled-agents` в схеме.
-4. Добавьте обезличенную фикстуру и тесты в `tests/providers.test.ts`.
+1. Add the id to `AgentId` in `src/core/types.ts`.
+2. Create `src/providers/<agent>.ts` exporting a `Provider`. It returns `AgentLimits` with one `LimitWindow` per limit window and throws `ProviderError` with kind `not-installed`, `unauthorized` or `error` for expected failures. The provider talks to the outside world only through `ProviderContext`.
+3. Register it in `src/providers/index.ts` and add the id to the `enabled-agents` default in the schema.
+4. Add an anonymized fixture and tests in `tests/providers.test.ts`.
 
-## Лицензия
+## License
 
 MIT

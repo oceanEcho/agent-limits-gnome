@@ -10,16 +10,16 @@ export default class AgentLimitsPreferences extends ExtensionPreferences {
         const settings = this.getSettings();
         const page = new Adw.PreferencesPage();
 
-        const general = new Adw.PreferencesGroup({ title: 'Обновление' });
-        general.add(this.spinRow(settings, 'refresh-interval', 'Интервал опроса, секунд', 30, 3600, 10));
+        const general = new Adw.PreferencesGroup({ title: 'Refresh' });
+        general.add(this.spinRow(settings, 'refresh-interval', 'Polling interval, seconds', 30, 3600, 10));
         page.add(general);
 
-        const colors = new Adw.PreferencesGroup({ title: 'Цвета', description: 'Процент использования самого загруженного окна лимита' });
-        colors.add(this.spinRow(settings, 'warn-threshold', 'Жёлтый с', 1, 100, 5));
-        colors.add(this.spinRow(settings, 'crit-threshold', 'Красный с', 1, 100, 5));
+        const colors = new Adw.PreferencesGroup({ title: 'Colors', description: 'Usage percent of the most constrained limit window' });
+        colors.add(this.spinRow(settings, 'warn-threshold', 'Yellow from', 1, 100, 5));
+        colors.add(this.spinRow(settings, 'crit-threshold', 'Red from', 1, 100, 5));
         page.add(colors);
 
-        const agents = new Adw.PreferencesGroup({ title: 'Агенты' });
+        const agents = new Adw.PreferencesGroup({ title: 'Agents' });
         for (const provider of providers) {
             const row = new Adw.SwitchRow({ title: provider.title });
             row.active = settings.get_strv('enabled-agents').includes(provider.id);

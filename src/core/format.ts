@@ -55,30 +55,30 @@ export function formatPercent(percent: number): string {
 export function formatDuration(ms: number): string {
     const minutes = Math.max(0, Math.round(ms / 60_000));
     if (minutes < 60)
-        return `${minutes} мин`;
+        return `${minutes} min`;
     const hours = Math.floor(minutes / 60);
     if (hours < 24)
-        return minutes % 60 ? `${hours} ч ${minutes % 60} мин` : `${hours} ч`;
+        return minutes % 60 ? `${hours} h ${minutes % 60} min` : `${hours} h`;
     const days = Math.floor(hours / 24);
-    return hours % 24 ? `${days} д ${hours % 24} ч` : `${days} д`;
+    return hours % 24 ? `${days} d ${hours % 24} h` : `${days} d`;
 }
 
 export function formatReset(resetsAt: number | undefined, now: number): string {
     if (resetsAt === undefined)
         return '';
     if (resetsAt <= now)
-        return 'сброшен';
-    return `сброс через ${formatDuration(resetsAt - now)}`;
+        return 'reset';
+    return `resets in ${formatDuration(resetsAt - now)}`;
 }
 
 /** Label for a rolling window of the given length. */
 export function windowLabel(seconds: number): string {
     if (seconds === 5 * 3600)
-        return '5 часов';
+        return '5 hours';
     if (seconds === 7 * 86400)
-        return 'Неделя';
+        return 'Week';
     if (seconds >= 28 * 86400 && seconds <= 31 * 86400)
-        return 'Месяц';
+        return 'Month';
     return formatDuration(seconds * 1000);
 }
 

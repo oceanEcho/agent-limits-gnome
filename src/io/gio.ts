@@ -35,7 +35,7 @@ export class GioContext implements ProviderContext {
     async http(request: HttpRequest): Promise<HttpResponse> {
         const message = Soup.Message.new(request.method, request.url);
         if (!message)
-            throw new Error(`Некорректный URL: ${request.url}`);
+            throw new Error(`Invalid URL: ${request.url}`);
         for (const [name, value] of Object.entries(request.headers ?? {})) {
             if (name.toLowerCase() !== 'content-type')
                 message.request_headers.append(name, value);

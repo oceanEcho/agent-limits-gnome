@@ -20,7 +20,7 @@ describe('codex', () => {
         expect(requests[0].headers).toMatchObject({ Authorization: 'Bearer cx-token', 'ChatGPT-Account-Id': 'acc' });
         expect(result.plan).toBe('prolite');
         expect(result.windows).toEqual([
-            { id: 'main-0', label: 'Неделя', percent: 87, resetsAt: 1796889558000, limited: false },
+            { id: 'main-0', label: 'Week', percent: 87, resetsAt: 1796889558000, limited: false },
         ]);
     });
 
@@ -37,10 +37,10 @@ describe('codex', () => {
         const result = await codexProvider.fetch(ctx);
         expect(result.updatedAt).toBe(Date.parse('2026-12-04T11:04:57.621Z'));
         expect(result.windows.map(w => [w.label, w.percent, w.limited])).toEqual([
-            ['Неделя', 87, false],
-            ['5 часов', 100, true],
+            ['Week', 87, false],
+            ['5 hours', 100, true],
         ]);
-        expect(result.notes.at(-1)).toContain('истёк');
+        expect(result.notes.at(-1)).toContain('expired');
     });
 
     it('reports a missing installation', async () => {
@@ -65,7 +65,7 @@ describe('cursor', () => {
             ['auto', 6, 1798952924000],
             ['api', 1, 1798952924000],
         ]);
-        expect(result.notes).toEqual(['Лимит команды: $52.58 из $1300.00']);
+        expect(result.notes).toEqual(['Team limit: $52.58 of $1300.00']);
     });
 
     it('maps 401 to unauthorized', async () => {
@@ -93,9 +93,9 @@ describe('opencode go', () => {
         const result = await opencodeGoProvider.fetch(ctx);
         expect(argv).toEqual(['/usr/bin/opencode', 'api', 'GET', '/api/experimental/usage/limits']);
         expect(result.windows.map(w => [w.label, w.percent, w.limited])).toEqual([
-            ['5 часов', 0, false],
-            ['Неделя', 100, true],
-            ['Месяц', 70, false],
+            ['5 hours', 0, false],
+            ['Week', 100, true],
+            ['Month', 70, false],
         ]);
         expect(result.usageUrl).toContain('opencode.ai/console');
     });

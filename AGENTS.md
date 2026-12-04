@@ -1,61 +1,61 @@
 # AGENTS.md
 
-Инструкции для AI-агентов, работающих с этим репозиторием. Описание для пользователей — в README.md.
+Instructions for AI agents working in this repository. The user-facing description is in README.md.
 
-## Что это
+## What this is
 
-Расширение GNOME Shell 50 на TypeScript. Показывает в верхней панели лимиты использования AI-агентов (Codex, Cursor, OpenCode Go). UUID: `agent-limits@oceanEcho.github.io`.
+A GNOME Shell 50 extension written in TypeScript. It shows usage limits of AI coding agents (Codex, Cursor, OpenCode Go) in the top bar. UUID: `agent-limits@oceanEcho.github.io`.
 
-## Команды
+## Commands
 
-Пакетный менеджер — только pnpm.
+Use pnpm only.
 
 ```sh
 pnpm install
-pnpm typecheck   # обязательно перед коммитом
-pnpm test        # обязательно перед коммитом
-pnpm build       # dist/ — собранное расширение
-pnpm probe       # реальные данные всех провайдеров через gjs, JSON в stdout
-pnpm zip         # zip для gnome-extensions install
+pnpm typecheck   # required before committing
+pnpm test        # required before committing
+pnpm build       # dist/ is the built extension
+pnpm probe       # real data from all providers via gjs, JSON on stdout
+pnpm zip         # zip for gnome-extensions install
 ```
 
-Не используйте `pnpm pack` для сборки расширения: это встроенная команда pnpm, она создаёт npm-архив.
+Do not use `pnpm pack` to package the extension: it is a built-in pnpm command that creates an npm tarball.
 
-CI (`.github/workflows/ci.yml`) запускает typecheck, test, build и упаковку zip. Изменения должны проходить все шаги.
+CI (`.github/workflows/ci.yml`) runs typecheck, test, build and zip packaging. Changes must pass all steps.
 
-## Архитектура
+## Architecture
 
-- `src/core/` — чистый TypeScript без импортов `gi://` и `resource://`. Типы (`types.ts`), интерфейс ввода-вывода (`io.ts`), опрос провайдеров с таймаутом и сохранением последнего удачного результата (`poller.ts`), форматирование (`format.ts`).
-- `src/providers/` — по модулю на агента. Провайдер работает с внешним миром только через `ProviderContext` (HTTP, чтение файлов, листинг каталогов, поиск и запуск программ). Поэтому провайдеры тестируются под Node без GNOME.
-- `src/io/gio.ts` — единственная реализация `ProviderContext` на Soup 3 и Gio.
-- `src/extension.ts` — индикатор (`PanelMenu.Button`), таймер, меню. `src/prefs.ts` — настройки на Adw; выполняется в отдельном процессе, импортировать модули `resource:///org/gnome/shell/ui/*` в нём нельзя.
-- Сборка (`scripts/build.mjs`): esbuild собирает `extension.js` и `prefs.js` в ESM, `gi://*` и `resource://*` остаются внешними. `static/` копируется в `dist/`, схема компилируется через `glib-compile-schemas`.
+- `src/core/` is plain TypeScript with no `gi://` or `resource://` imports: types (`types.ts`), the I/O interface (`io.ts`), polling with a timeout that keeps the last good result (`poller.ts`), formatting (`format.ts`).
+- `src/providers/` has one module per agent. A provider reaches the outside world only through `ProviderContext` (HTTP, reading files, listing directories, finding and running programs), so providers are tested under Node without GNOME.
+- `src/io/gio.ts` is the only `ProviderContext` implementation, built on Soup 3 and Gio.
+- `src/extension.ts` holds the indicator (`PanelMenu.Button`), the timer and the menu. `src/prefs.ts` is the Adw preferences window; it runs in a separate process and must not import `resource:///org/gnome/shell/ui/*` modules.
+- Build (`scripts/build.mjs`): esbuild bundles `extension.js` and `prefs.js` as ESM, keeping `gi://*` and `resource://*` external. `static/` is copied into `dist/` and the schema is compiled with `glib-compile-schemas`.
 
-## Правила
+## Rules
 
-- Весь ввод-вывод в коде расширения асинхронный. Синхронный вызов в процессе Shell подвешивает весь рабочий стол.
-- Всё, что создано в `enable()`, освобождается в `disable()`: таймеры, обработчики сигналов, сетевые запросы (`GioContext.destroy()`), виджеты.
-- Индикатор держит `PanelMenu.Button` через композицию, а не наследование. Не добавляйте поля классов в подклассы GObject: инициализаторы полей выполняются после `_init` и затирают значения.
-- Токены агентов никогда не логируются, не попадают в сообщения об ошибках, кэш и фикстуры. Фикстуры в `tests/fixtures/` обезличены (email, user_id, account_id, id организации заменены).
-- Ожидаемые сбои провайдер сообщает через `ProviderError`: `not-installed` (агент скрывается из панели), `unauthorized` (данные сбрасываются, в меню показывается, что сделать), `error` (остаются прежние данные с пометкой «устарело»).
-- Тексты интерфейса на русском, комментарии и идентификаторы в коде на английском.
-- Новая логика в `core/` и `providers/` покрывается тестами в `tests/`.
+- All I/O in extension code is asynchronous. A synchronous call in the Shell process freezes the whole desktop.
+- Everything created in `enable()` is released in `disable()`: timers, signal handlers, network requests (`GioContext.destroy()`), widgets.
+- The indicator holds a `PanelMenu.Button` by composition rather than inheritance. Do not add class fields to GObject subclasses: field initializers run after `_init` and overwrite values set there.
+- Agent tokens are never logged and never end up in error messages, caches or fixtures. Fixtures in `tests/fixtures/` are anonymized (email, user_id, account_id and organization ids replaced).
+- Providers report expected failures with `ProviderError`: `not-installed` (the agent is hidden from the panel), `unauthorized` (data is dropped, the menu says what to do), `error` (previous data stays, marked as outdated).
+- Everything in the repository is in English: UI strings, messages, comments, documentation.
+- New logic in `core/` and `providers/` is covered by tests in `tests/`.
 
-## Зависимости
+## Dependencies
 
-`@girs/gnome-shell` закреплён на 50.x под GNOME Shell 50. Остальные пакеты `@girs/*` должны быть той же мажорной версии, что и зависимости `@girs/gnome-shell` (сейчас 4.x). При расхождении версий tsc падает на несовместимых типах GObject. Обновляйте их вместе.
+`@girs/gnome-shell` is pinned to 50.x for GNOME Shell 50. Other `@girs/*` packages must share the major version that `@girs/gnome-shell` depends on (currently 4.x); mismatched versions make tsc fail on incompatible GObject types. Upgrade them together.
 
-У тестов отдельный `tests/tsconfig.json` с типами Node; в основном tsconfig только GJS-типы. Смешивать их нельзя: конфликтуют глобальные `setTimeout` и подобные.
+Tests have their own `tests/tsconfig.json` with Node types; the main tsconfig has only GJS types. Do not mix them: globals such as `setTimeout` conflict.
 
-## Проверка в GNOME Shell
+## Checking in GNOME Shell
 
-- На Wayland запущенный Shell не перезагружает расширения. Новая или изменённая версия загружается только после выхода из сессии и повторного входа.
-- Быстрая проверка без перелогина: `dbus-run-session gnome-shell --devkit --wayland`, внутри той же `dbus-run-session` — `gnome-extensions info agent-limits@oceanEcho.github.io` (ожидается `State: ACTIVE`). Без пакета `mutter-devkit` вложенный Shell работает без окна.
-- Логи: `journalctl -o cat /usr/bin/gnome-shell | grep agent-limits`.
+- On Wayland a running Shell does not reload extensions. A new or changed version loads only after logging out and back in.
+- Quick check without logging out: `dbus-run-session gnome-shell --devkit --wayland`, and inside the same `dbus-run-session` run `gnome-extensions info agent-limits@oceanEcho.github.io` (expect `State: ACTIVE`). Without the `mutter-devkit` package the nested shell runs windowless.
+- Logs: `journalctl -o cat /usr/bin/gnome-shell | grep agent-limits`.
 
-## Особенности API агентов
+## Agent API notes
 
-- Codex: `GET https://chatgpt.com/backend-api/wham/usage`, заголовки `Authorization: Bearer <tokens.access_token>`, `ChatGPT-Account-Id: <tokens.account_id>`. Окна в `rate_limit.primary_window` и `secondary_window`, `reset_at` в секундах. Запасной источник — события `payload.rate_limits` в `~/.codex/sessions/YYYY/MM/DD/*.jsonl` (`window_minutes`, `resets_at` в секундах).
-- Cursor: Connect-JSON, `POST https://api2.cursor.sh/aiserver.v1.DashboardService/<Method>` с телом `{}` и `Connect-Protocol-Version: 1`. Токен `accessToken` из `~/.config/cursor/auth.json`. Денежные суммы в центах, временные метки — строки с миллисекундами.
-- OpenCode Go: `opencode api GET /api/experimental/usage/limits` (операция `experimental.usage.limits` в `/openapi.json` локального сервера). `data: null` означает, что вход в OpenCode Console не выполнен. `resetsAt` в миллисекундах.
-- Эти API внутренние и могут меняться. При изменении формата ответа сначала обновите фикстуру реальным (обезличенным) ответом, потом парсер.
+- Codex: `GET https://chatgpt.com/backend-api/wham/usage` with headers `Authorization: Bearer <tokens.access_token>` and `ChatGPT-Account-Id: <tokens.account_id>`. Windows are in `rate_limit.primary_window` and `secondary_window`; `reset_at` is in seconds. The fallback source is `payload.rate_limits` events in `~/.codex/sessions/YYYY/MM/DD/*.jsonl` (`window_minutes`, `resets_at` in seconds).
+- Cursor: Connect JSON, `POST https://api2.cursor.sh/aiserver.v1.DashboardService/<Method>` with body `{}` and `Connect-Protocol-Version: 1`. Token: `accessToken` from `~/.config/cursor/auth.json`. Money amounts are in cents; timestamps are strings in milliseconds.
+- OpenCode Go: `opencode api GET /api/experimental/usage/limits` (operation `experimental.usage.limits` in the local server's `/openapi.json`). `data: null` means the user is not signed in to OpenCode Console. `resetsAt` is in milliseconds.
+- These APIs are internal and may change. When a response format changes, first update the fixture with a real (anonymized) response, then the parser.

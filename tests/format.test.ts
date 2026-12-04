@@ -8,23 +8,23 @@ const win = (percent: number, limited = false): LimitWindow => ({ id: String(per
 
 describe('format', () => {
     it('formats durations', () => {
-        expect(formatDuration(45 * 60_000)).toBe('45 мин');
-        expect(formatDuration(3 * 3600_000)).toBe('3 ч');
-        expect(formatDuration((2 * 60 + 5) * 60_000)).toBe('2 ч 5 мин');
-        expect(formatDuration((2 * 24 + 17) * 3600_000)).toBe('2 д 17 ч');
+        expect(formatDuration(45 * 60_000)).toBe('45 min');
+        expect(formatDuration(3 * 3600_000)).toBe('3 h');
+        expect(formatDuration((2 * 60 + 5) * 60_000)).toBe('2 h 5 min');
+        expect(formatDuration((2 * 24 + 17) * 3600_000)).toBe('2 d 17 h');
     });
 
     it('formats resets relative to now', () => {
         expect(formatReset(undefined, 0)).toBe('');
-        expect(formatReset(1000, 2000)).toBe('сброшен');
-        expect(formatReset(3600_000, 0)).toBe('сброс через 1 ч');
+        expect(formatReset(1000, 2000)).toBe('reset');
+        expect(formatReset(3600_000, 0)).toBe('resets in 1 h');
     });
 
     it('labels known window lengths', () => {
-        expect(windowLabel(18000)).toBe('5 часов');
-        expect(windowLabel(604800)).toBe('Неделя');
-        expect(windowLabel(30 * 86400)).toBe('Месяц');
-        expect(windowLabel(3600)).toBe('1 ч');
+        expect(windowLabel(18000)).toBe('5 hours');
+        expect(windowLabel(604800)).toBe('Week');
+        expect(windowLabel(30 * 86400)).toBe('Month');
+        expect(windowLabel(3600)).toBe('1 h');
     });
 
     it('picks exhausted windows over higher percentages', () => {

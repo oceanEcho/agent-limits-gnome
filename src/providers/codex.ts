@@ -60,9 +60,9 @@ export function parseUsageResponse(json: ApiUsage, now: number): AgentLimits {
     const notes: string[] = [];
     const credits = json.credits;
     if (credits?.unlimited)
-        notes.push('Кредиты: без ограничений');
+        notes.push('Credits: unlimited');
     else if (credits?.has_credits && credits.balance)
-        notes.push(`Кредиты: ${formatCents(Math.round(Number(credits.balance) * 100))}`);
+        notes.push(`Credits: ${formatCents(Math.round(Number(credits.balance) * 100))}`);
     return { agent: 'codex', plan: json.plan_type, windows, notes, usageUrl: DASHBOARD_URL, updatedAt: now };
 }
 
@@ -102,7 +102,7 @@ export function parseSessionLog(text: string, now: number): AgentLimits | null {
             agent: 'codex',
             plan: limits.plan_type ?? undefined,
             windows,
-            notes: ['По логам сессий Codex'],
+            notes: ['From Codex session logs'],
             usageUrl: DASHBOARD_URL,
             updatedAt: Number.isNaN(updatedAt) ? now : updatedAt,
         };
@@ -144,10 +144,10 @@ async function fromSessions(ctx: ProviderContext, codexHome: string): Promise<Ag
 async function fromApi(ctx: ProviderContext, codexHome: string): Promise<AgentLimits> {
     const authText = await ctx.readText(`${codexHome}/auth.json`);
     if (!authText)
-        throw new ProviderError('unauthorized', 'Нет ~/.codex/auth.json, выполните codex login');
+        throw new ProviderError('unauthorized', 'No ~/.codex/auth.json, run codex login');
     const tokens = JSON.parse(authText).tokens as { access_token?: string; account_id?: string } | undefined;
     if (!tokens?.access_token)
-        throw new ProviderError('unauthorized', 'Codex авторизован не через ChatGPT');
+        throw new ProviderError('unauthorized', 'Codex is not signed in with ChatGPT');
     const headers: Record<string, string> = {
         Authorization: `Bearer ${tokens.access_token}`,
         'User-Agent': 'codex_cli_rs',
@@ -156,7 +156,7 @@ async function fromApi(ctx: ProviderContext, codexHome: string): Promise<AgentLi
         headers['ChatGPT-Account-Id'] = tokens.account_id;
     const response = await ctx.http({ method: 'GET', url: USAGE_URL, headers });
     if (response.status === 401 || response.status === 403)
-        throw new ProviderError('unauthorized', 'Токен Codex истёк, запустите codex');
+        throw new ProviderError('unauthorized', 'Codex token expired, run codex');
     if (response.status !== 200)
         throw new ProviderError('error', `ChatGPT API: HTTP ${response.status}`);
     return parseUsageResponse(JSON.parse(response.text), ctx.now());
@@ -169,14 +169,14 @@ export const codexProvider: Provider = {
     async fetch(ctx) {
         const codexHome = ctx.env('CODEX_HOME') ?? `${ctx.home}/.codex`;
         if (!ctx.findProgram('codex', [`${ctx.home}/.local/bin/codex`]) && (await ctx.listDir(codexHome)) === null)
-            throw new ProviderError('not-installed', 'Codex не установлен');
+            throw new ProviderError('not-installed', 'Codex is not installed');
         try {
             return await fromApi(ctx, codexHome);
         } catch (apiError) {
             const fallback = await fromSessions(ctx, codexHome);
             if (fallback) {
                 const reason = apiError instanceof Error ? apiError.message : String(apiError);
-                fallback.notes.push(`API недоступен: ${reason}`);
+                fallback.notes.push(`API unavailable: ${reason}`);
                 return fallback;
             }
             throw apiError;

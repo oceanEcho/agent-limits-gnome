@@ -7,7 +7,7 @@ const PROVIDER_TIMEOUT_MS = 20_000;
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const timeout = new Promise<never>((_, reject) => {
-        timer = setTimeout(() => reject(new ProviderError('error', 'Таймаут запроса')), ms);
+        timer = setTimeout(() => reject(new ProviderError('error', 'Request timed out')), ms);
     });
     return Promise.race([promise, timeout]).finally(() => {
         if (timer !== undefined)
