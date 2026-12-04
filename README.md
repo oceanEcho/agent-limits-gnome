@@ -31,7 +31,14 @@ pnpm install-ext
 gnome-extensions enable agent-limits@oceanEcho.github.io
 ```
 
-A zip for `gnome-extensions install` is built by `pnpm pack` and by CI.
+To install a standalone copy instead of the symlink:
+
+```sh
+pnpm zip
+gnome-extensions install --force agent-limits@oceanEcho.github.io.shell-extension.zip
+```
+
+CI publishes the same zip as a build artifact.
 
 ## Development
 
