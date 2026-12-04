@@ -1,5 +1,7 @@
+/* Sizes follow #panel in the GNOME Shell 50 theme: status icons are 1.091em,
+   icon-to-label gaps 0.409em (screen sharing indicator). */
 .agent-limits-panel {
-  spacing: 10px;
+  spacing: 0.75em;
 }
 
 .agent-limits-segment {
@@ -13,14 +15,12 @@
 .agent-limits-stale { font-style: italic; opacity: 0.6; }
 
 .agent-limits-ring {
-  width: 22px;
-  height: 22px;
-  margin-right: 4px;
+  width: 1.091em;
+  height: 1.091em;
 }
 
-.agent-limits-ring-number {
-  font-size: 0.85em;
-  font-weight: bold;
+.agent-limits-ring-numbers-start {
+  margin-left: 0.409em;
 }
 
 .agent-limits-tooltip {

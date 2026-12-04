@@ -162,18 +162,18 @@ class LimitsIndicator {
     }
 
     private addParts(group: St.BoxLayout, parts: PanelPart[], compact: boolean): void {
-        const extra = compact ? ' agent-limits-ring-number' : '';
         parts.forEach((part, i) => {
             if (i > 0) {
                 group.add_child(new St.Label({
                     text: compact ? '·' : ' · ',
-                    style_class: `agent-limits-unknown${extra}`,
+                    style_class: 'agent-limits-unknown',
                     y_align: Clutter.ActorAlign.CENTER,
                 }));
             }
+            const start = compact && i === 0 ? ' agent-limits-ring-numbers-start' : '';
             group.add_child(new St.Label({
                 text: compact ? part.text.replace('%', '') : part.text,
-                style_class: `agent-limits-${part.level}${extra}`,
+                style_class: `agent-limits-${part.level}${start}`,
                 y_align: Clutter.ActorAlign.CENTER,
             }));
         });
