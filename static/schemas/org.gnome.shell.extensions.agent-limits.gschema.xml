@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.agent-limits" path="/org/gnome/shell/extensions/agent-limits/">
+    <key name="refresh-interval" type="u">
+      <range min="30" max="3600"/>
+      <default>60</default>
+      <summary>Refresh interval in seconds</summary>
+    </key>
+    <key name="enabled-agents" type="as">
+      <default>['codex', 'cursor', 'opencode-go']</default>
+      <summary>Agents shown in the panel</summary>
+    </key>
+    <key name="warn-threshold" type="u">
+      <range min="1" max="100"/>
+      <default>70</default>
+      <summary>Usage percent shown as a warning</summary>
+    </key>
+    <key name="crit-threshold" type="u">
+      <range min="1" max="100"/>
+      <default>90</default>
+      <summary>Usage percent shown as critical</summary>
+    </key>
+  </schema>
+</schemalist>

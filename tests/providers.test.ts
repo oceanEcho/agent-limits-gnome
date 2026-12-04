@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest';
+
+import { ProviderError } from '../src/core/types.js';
+import { codexProvider } from '../src/providers/codex.js';
+import { cursorProvider } from '../src/providers/cursor.js';
+import { opencodeGoProvider } from '../src/providers/opencodeGo.js';
+import { HOME, fakeContext, fixture } from './fakeContext.js';
+
+const codexAuth = JSON.stringify({ tokens: { access_token: 'cx-token', account_id: 'acc' } });
+const sessionPath = `${HOME}/.codex/sessions/2026/12/04/rollout-2026-12-04T09-31-44-abc.jsonl`;
+
+describe('codex', () => {
+    it('reads limits from the usage API', async () => {
+        const { ctx, requests } = fakeContext({
+            programs: ['codex'],
+            files: { [`${HOME}/.codex/auth.json`]: codexAuth },
+            http: () => ({ status: 200, text: fixture('codex-usage.json') }),
+        });
+        const result = await codexProvider.fetch(ctx);
+        expect(requests[0].headers).toMatchObject({ Authorization: 'Bearer cx-token', 'ChatGPT-Account-Id': 'acc' });
+        expect(result.plan).toBe('prolite');
+        expect(result.windows).toEqual([
+            { id: 'main-0', label: 'Неделя', percent: 87, resetsAt: 1796889558000, limited: false },
+        ]);
+    });
+
+    it('falls back to the newest session log when the API fails', async () => {
+        const { ctx } = fakeContext({
+            programs: ['codex'],
+            files: {
+                [`${HOME}/.codex/auth.json`]: codexAuth,
+                [`${HOME}/.codex/sessions/2026/11/30/rollout-old.jsonl`]: '',
+                [sessionPath]: fixture('codex-session.jsonl'),
+            },
+            http: () => ({ status: 401, text: '' }),
+        });
+        const result = await codexProvider.fetch(ctx);
+        expect(result.updatedAt).toBe(Date.parse('2026-12-04T11:04:57.621Z'));
+        expect(result.windows.map(w => [w.label, w.percent, w.limited])).toEqual([
+            ['Неделя', 87, false],
+            ['5 часов', 100, true],
+        ]);
+        expect(result.notes.at(-1)).toContain('истёк');
+    });
+
+    it('reports a missing installation', async () => {
+        const { ctx } = fakeContext();
+        await expect(codexProvider.fetch(ctx)).rejects.toMatchObject({ kind: 'not-installed' });
+    });
+});
+
+describe('cursor', () => {
+    const files = { [`${HOME}/.config/cursor/auth.json`]: JSON.stringify({ accessToken: 'cu-token' }) };
+
+    it('reads current period usage and plan', async () => {
+        const { ctx, requests } = fakeContext({
+            files,
+            http: r => ({ status: 200, text: fixture(r.url.endsWith('GetPlanInfo') ? 'cursor-plan.json' : 'cursor-usage.json') }),
+        });
+        const result = await cursorProvider.fetch(ctx);
+        expect(requests.every(r => r.headers?.Authorization === 'Bearer cu-token')).toBe(true);
+        expect(result.plan).toBe('Team');
+        expect(result.windows.map(w => [w.id, Math.round(w.percent), w.resetsAt])).toEqual([
+            ['total', 5, 1798952924000],
+            ['auto', 6, 1798952924000],
+            ['api', 1, 1798952924000],
+        ]);
+        expect(result.notes).toEqual(['Лимит команды: $52.58 из $1300.00']);
+    });
+
+    it('maps 401 to unauthorized', async () => {
+        const { ctx } = fakeContext({ files, http: () => ({ status: 401, text: '' }) });
+        await expect(cursorProvider.fetch(ctx)).rejects.toMatchObject({ kind: 'unauthorized' });
+    });
+
+    it('distinguishes not installed from logged out', async () => {
+        await expect(cursorProvider.fetch(fakeContext().ctx)).rejects.toMatchObject({ kind: 'not-installed' });
+        await expect(cursorProvider.fetch(fakeContext({ programs: ['cursor-agent'] }).ctx))
+            .rejects.toMatchObject({ kind: 'unauthorized' });
+    });
+});
+
+describe('opencode go', () => {
+    it('reads Go windows from the local server', async () => {
+        let argv: string[] = [];
+        const { ctx } = fakeContext({
+            programs: ['opencode'],
+            run: a => {
+                argv = a;
+                return { status: 0, stdout: fixture('opencode-limits.json'), stderr: '' };
+            },
+        });
+        const result = await opencodeGoProvider.fetch(ctx);
+        expect(argv).toEqual(['/usr/bin/opencode', 'api', 'GET', '/api/experimental/usage/limits']);
+        expect(result.windows.map(w => [w.label, w.percent, w.limited])).toEqual([
+            ['5 часов', 0, false],
+            ['Неделя', 100, true],
+            ['Месяц', 70, false],
+        ]);
+        expect(result.usageUrl).toContain('opencode.ai/console');
+    });
+
+    it('treats missing console login as unauthorized', async () => {
+        const { ctx } = fakeContext({
+            programs: ['opencode'],
+            run: () => ({ status: 0, stdout: '{"location":{},"data":null}', stderr: '' }),
+        });
+        await expect(opencodeGoProvider.fetch(ctx)).rejects.toMatchObject({ kind: 'unauthorized' });
+    });
+
+    it('surfaces CLI failures', async () => {
+        const { ctx } = fakeContext({
+            programs: ['opencode'],
+            run: () => ({ status: 1, stdout: '', stderr: 'service not running\nmore' }),
+        });
+        const error = await opencodeGoProvider.fetch(ctx).catch(e => e);
+        expect(error).toBeInstanceOf(ProviderError);
+        expect(error.message).toBe('opencode api: service not running');
+    });
+});

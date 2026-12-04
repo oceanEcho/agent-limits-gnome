@@ -1,0 +1,9 @@
+{
+  "uuid": "agent-limits@oceanEcho.github.io",
+  "name": "Agent Limits",
+  "description": "Usage limits of AI coding agents (Codex, Cursor, OpenCode Go) in the top bar.",
+  "shell-version": ["50"],
+  "settings-schema": "org.gnome.shell.extensions.agent-limits",
+  "url": "https://github.com/oceanEcho/agent-limits-gnome",
+  "version-name": "0.1.0"
+}

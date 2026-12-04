@@ -1,0 +1,23 @@
+{
+  "billingCycleStart": "1796274524000",
+  "billingCycleEnd": "1798952924000",
+  "planUsage": {
+    "totalSpend": 6867,
+    "includedSpend": 2000,
+    "bonusSpend": 4867,
+    "limit": 2000,
+    "remainingBonus": false,
+    "autoPercentUsed": 6.280952380952382,
+    "apiPercentUsed": 1.3599999999999999,
+    "totalPercentUsed": 5.4936
+  },
+  "spendLimitUsage": {
+    "totalSpend": 5258,
+    "pooledLimit": "130000",
+    "pooledUsed": 5258,
+    "pooledRemaining": "124742",
+    "limitType": "team"
+  },
+  "displayThreshold": 200,
+  "enabled": true
+}

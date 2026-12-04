@@ -1,0 +1,42 @@
+export type AgentId = 'codex' | 'cursor' | 'opencode-go';
+
+export interface LimitWindow {
+    id: string;
+    label: string;
+    /** 0..100, may exceed 100 when the provider reports overage. */
+    percent: number;
+    /** Unix epoch, milliseconds. */
+    resetsAt?: number;
+    limited: boolean;
+}
+
+export interface AgentLimits {
+    agent: AgentId;
+    plan?: string;
+    windows: LimitWindow[];
+    notes: string[];
+    usageUrl?: string;
+    /** When the underlying data was produced, epoch ms. */
+    updatedAt: number;
+}
+
+export type FailureKind = 'not-installed' | 'unauthorized' | 'error';
+
+export class ProviderError extends Error {
+    constructor(readonly kind: FailureKind, message: string) {
+        super(message);
+        this.name = 'ProviderError';
+    }
+}
+
+export interface AgentState {
+    agent: AgentId;
+    title: string;
+    short: string;
+    /** Last successful result, possibly from an earlier poll. */
+    data?: AgentLimits;
+    /** Set when the latest poll failed. */
+    failure?: { kind: FailureKind; message: string };
+    /** True when `data` is from an earlier poll because the latest one failed. */
+    stale: boolean;
+}

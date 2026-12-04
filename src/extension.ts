@@ -1,0 +1,225 @@
+import Gio from 'gi://Gio';
+import GLib from 'gi://GLib';
+import St from 'gi://St';
+import Clutter from 'gi://Clutter';
+
+import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
+import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
+import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
+
+import { formatPercent, formatReset, levelOf, panelSegment, type Thresholds } from './core/format.js';
+import { Poller } from './core/poller.js';
+import type { AgentId, AgentState, LimitWindow } from './core/types.js';
+import { GioContext } from './io/gio.js';
+import { providers } from './providers/index.js';
+
+/** Must match `.agent-limits-bar` width in stylesheet.css. */
+const BAR_WIDTH_PX = 280;
+/** Opening the menu refreshes data older than this. */
+const MENU_REFRESH_AGE_MS = 30_000;
+
+function timeOf(ms: number): string {
+    return GLib.DateTime.new_from_unix_local(Math.floor(ms / 1000))?.format('%H:%M') ?? '';
+}
+
+class LimitsIndicator {
+    private button: PanelMenu.Button;
+    private box: St.BoxLayout;
+    private settings: Gio.Settings;
+    private settingsIds: number[] = [];
+    private ctx = new GioContext();
+    private poller = new Poller(providers);
+    private states: AgentState[] = [];
+    private timerId: number | null = null;
+    private busy = false;
+    private destroyed = false;
+    private lastPoll = 0;
+
+    constructor(private extension: Extension) {
+        this.settings = extension.getSettings();
+        this.button = new PanelMenu.Button(0.5, extension.metadata.name, false);
+        this.box = new St.BoxLayout({ style_class: 'agent-limits-panel', y_align: Clutter.ActorAlign.CENTER });
+        this.button.add_child(this.box);
+        Main.panel.addToStatusArea(extension.uuid, this.button);
+
+        this.menu.connect('open-state-changed', (_menu, open) => {
+            if (open && Date.now() - this.lastPoll > MENU_REFRESH_AGE_MS)
+                void this.refresh();
+            return undefined;
+        });
+        this.settingsIds = [
+            this.settings.connect('changed::refresh-interval', () => this.schedule()),
+            this.settings.connect('changed::enabled-agents', () => void this.refresh()),
+            this.settings.connect('changed::warn-threshold', () => this.render()),
+            this.settings.connect('changed::crit-threshold', () => this.render()),
+        ];
+
+        this.render();
+        this.schedule();
+        void this.refresh();
+    }
+
+    private get menu(): PopupMenu.PopupMenu {
+        return this.button.menu as PopupMenu.PopupMenu;
+    }
+
+    private get thresholds(): Thresholds {
+        return { warn: this.settings.get_uint('warn-threshold'), crit: this.settings.get_uint('crit-threshold') };
+    }
+
+    private schedule(): void {
+        if (this.timerId !== null)
+            GLib.source_remove(this.timerId);
+        const interval = Math.max(30, this.settings.get_uint('refresh-interval'));
+        this.timerId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, interval, () => {
+            void this.refresh();
+            return GLib.SOURCE_CONTINUE;
+        });
+    }
+
+    async refresh(): Promise<void> {
+        if (this.busy || this.destroyed)
+            return;
+        this.busy = true;
+        try {
+            const enabled = new Set(this.settings.get_strv('enabled-agents') as AgentId[]);
+            const states = await this.poller.poll(this.ctx, enabled);
+            if (this.destroyed)
+                return;
+            this.states = states;
+            this.lastPoll = Date.now();
+            this.render();
+        } catch (e) {
+            console.error(`[agent-limits] poll failed: ${e}`);
+        } finally {
+            this.busy = false;
+        }
+    }
+
+    private render(): void {
+        this.renderPanel();
+        this.renderMenu();
+    }
+
+    private renderPanel(): void {
+        this.box.destroy_all_children();
+        const visible = this.states.filter(s => s.failure?.kind !== 'not-installed');
+        if (visible.length === 0) {
+            this.box.add_child(new St.Label({ text: 'AI', y_align: Clutter.ActorAlign.CENTER }));
+            return;
+        }
+        for (const state of visible) {
+            const seg = panelSegment(state, this.thresholds);
+            const classes = ['agent-limits-segment', `agent-limits-${seg.level}`];
+            if (seg.stale)
+                classes.push('agent-limits-stale');
+            this.box.add_child(new St.Label({
+                text: `${seg.short} ${seg.text}`,
+                style_class: classes.join(' '),
+                y_align: Clutter.ActorAlign.CENTER,
+            }));
+        }
+    }
+
+    private renderMenu(): void {
+        this.menu.removeAll();
+        const now = Date.now();
+        for (const state of this.states) {
+            this.addAgentSection(state, now);
+            this.menu.addMenuItem(new PopupMenu.PopupSeparatorMenuItem());
+        }
+        if (this.states.length === 0)
+            this.addText(this.busy || this.lastPoll === 0 ? 'Загрузка…' : 'Нет включённых агентов', 'agent-limits-dim');
+
+        if (this.lastPoll)
+            this.addText(`Обновлено в ${timeOf(this.lastPoll)}`, 'agent-limits-dim');
+        this.menu.addAction('Обновить сейчас', () => void this.refresh());
+        this.menu.addAction('Настройки', () => this.extension.openPreferences());
+    }
+
+    private addAgentSection(state: AgentState, now: number): void {
+        const plan = state.data?.plan ? ` · ${state.data.plan}` : '';
+        const url = state.data?.usageUrl;
+        const header = new PopupMenu.PopupMenuItem(`${state.title}${plan}`, { reactive: !!url, can_focus: !!url });
+        header.label.add_style_class_name('agent-limits-header');
+        if (url)
+            header.connect('activate', () => this.openUrl(url));
+        this.menu.addMenuItem(header);
+
+        if (state.failure) {
+            const prefix = state.stale ? 'Устаревшие данные. ' : '';
+            this.addText(`${prefix}${state.failure.message}`, 'agent-limits-error');
+        }
+        for (const window of state.data?.windows ?? [])
+            this.addWindow(window, now, state.stale);
+        for (const note of state.data?.notes ?? [])
+            this.addText(note, 'agent-limits-dim');
+    }
+
+    private addWindow(window: LimitWindow, now: number, stale: boolean): void {
+        const level = levelOf(window, this.thresholds);
+        const item = new PopupMenu.PopupBaseMenuItem({ reactive: false, can_focus: false });
+        const column = new St.BoxLayout({ orientation: Clutter.Orientation.VERTICAL, style_class: 'agent-limits-window', x_expand: true });
+
+        const top = new St.BoxLayout();
+        top.add_child(new St.Label({ text: window.label, x_expand: true }));
+        top.add_child(new St.Label({
+            text: window.limited ? `${formatPercent(window.percent)} · лимит` : formatPercent(window.percent),
+            style_class: `agent-limits-${level}${stale ? ' agent-limits-stale' : ''}`,
+        }));
+        column.add_child(top);
+
+        const bar = new St.Widget({ style_class: 'agent-limits-bar', layout_manager: new Clutter.BinLayout() });
+        const fraction = Math.min(1, Math.max(0, window.percent / 100));
+        const fill = new St.Widget({ style_class: `agent-limits-bar-fill agent-limits-${level}`, x_align: Clutter.ActorAlign.START });
+        fill.set_style(`width: ${Math.round(fraction * BAR_WIDTH_PX)}px;`);
+        bar.add_child(fill);
+        column.add_child(bar);
+
+        const reset = formatReset(window.resetsAt, now);
+        if (reset)
+            column.add_child(new St.Label({ text: reset, style_class: 'agent-limits-dim' }));
+
+        item.add_child(column);
+        this.menu.addMenuItem(item);
+    }
+
+    private addText(text: string, styleClass: string): void {
+        const item = new PopupMenu.PopupMenuItem(text, { reactive: false, can_focus: false });
+        item.label.add_style_class_name(styleClass);
+        this.menu.addMenuItem(item);
+    }
+
+    private openUrl(url: string): void {
+        try {
+            Gio.AppInfo.launch_default_for_uri(url, global.create_app_launch_context(0, -1));
+        } catch (e) {
+            console.error(`[agent-limits] cannot open ${url}: ${e}`);
+        }
+    }
+
+    destroy(): void {
+        this.destroyed = true;
+        if (this.timerId !== null)
+            GLib.source_remove(this.timerId);
+        this.timerId = null;
+        for (const id of this.settingsIds)
+            this.settings.disconnect(id);
+        this.ctx.destroy();
+        this.button.destroy();
+    }
+}
+
+export default class AgentLimitsExtension extends Extension {
+    private indicator: LimitsIndicator | null = null;
+
+    enable(): void {
+        this.indicator = new LimitsIndicator(this);
+    }
+
+    disable(): void {
+        this.indicator?.destroy();
+        this.indicator = null;
+    }
+}

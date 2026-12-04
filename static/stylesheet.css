@@ -1,0 +1,47 @@
+.agent-limits-panel {
+  spacing: 10px;
+}
+
+.agent-limits-segment {
+  font-feature-settings: "tnum";
+}
+
+.agent-limits-ok { color: #8ff0a4; }
+.agent-limits-warn { color: #f8e45c; }
+.agent-limits-crit { color: #ff7b63; font-weight: bold; }
+.agent-limits-unknown { color: #c0bfbc; }
+.agent-limits-stale { font-style: italic; opacity: 0.6; }
+
+.agent-limits-header {
+  font-weight: bold;
+}
+
+.agent-limits-window {
+  spacing: 4px;
+  min-width: 280px;
+}
+
+.agent-limits-dim {
+  font-size: 0.9em;
+  color: #9a9996;
+}
+
+.agent-limits-error {
+  color: #ff7b63;
+}
+
+.agent-limits-bar {
+  height: 6px;
+  width: 280px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.15);
+}
+
+.agent-limits-bar-fill {
+  height: 6px;
+  border-radius: 3px;
+}
+
+.agent-limits-bar-fill.agent-limits-ok { background-color: #57e389; }
+.agent-limits-bar-fill.agent-limits-warn { background-color: #f6d32d; }
+.agent-limits-bar-fill.agent-limits-crit { background-color: #ed333b; }
