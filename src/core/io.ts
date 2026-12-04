@@ -32,4 +32,5 @@ export interface ProviderContext {
     /** Absolute path of an executable from PATH or the candidates, or null. */
     findProgram(name: string, candidates: string[]): string | null;
     run(argv: string[]): Promise<CommandResult>;
+    sleep(ms: number): Promise<void>;
 }

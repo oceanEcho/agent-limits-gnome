@@ -53,9 +53,25 @@ export function parseCursorUsage(usage: PeriodUsage, plan: PlanInfo | null, now:
     };
 }
 
+const RETRY_DELAY_MS = 1000;
+
+function isRetryable(status: number): boolean {
+    return status === 401 || status === 403 || status === 429 || status >= 500;
+}
+
+/** Connect protocol error code from a JSON error body, if the body is one. */
+export function connectErrorCode(text: string): string | undefined {
+    try {
+        const code = (JSON.parse(text) as { code?: unknown }).code;
+        return typeof code === 'string' ? code : undefined;
+    } catch {
+        return undefined;
+    }
+}
+
 async function call<T>(ctx: ProviderContext, token: string, method: string): Promise<T> {
-    const response = await ctx.http({
-        method: 'POST',
+    const request = {
+        method: 'POST' as const,
         url: `${API}/${method}`,
         headers: {
             Authorization: `Bearer ${token}`,
@@ -63,12 +79,19 @@ async function call<T>(ctx: ProviderContext, token: string, method: string): Pro
             'Connect-Protocol-Version': '1',
         },
         body: '{}',
-    });
-    if (response.status === 401 || response.status === 403)
+    };
+    let response = await ctx.http(request);
+    if (isRetryable(response.status)) {
+        await ctx.sleep(RETRY_DELAY_MS);
+        response = await ctx.http(request);
+    }
+    if (response.status === 200)
+        return JSON.parse(response.text) as T;
+
+    const code = connectErrorCode(response.text);
+    if (code === 'unauthenticated')
         throw new ProviderError('unauthorized', 'Cursor session expired, run agent login');
-    if (response.status !== 200)
-        throw new ProviderError('error', `Cursor API: HTTP ${response.status}`);
-    return JSON.parse(response.text) as T;
+    throw new ProviderError('error', `Cursor API: HTTP ${response.status}${code ? ` (${code})` : ''}`);
 }
 
 export const cursorProvider: Provider = {

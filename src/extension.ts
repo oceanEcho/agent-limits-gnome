@@ -33,6 +33,7 @@ class LimitsIndicator {
     private ctx = new GioContext();
     private poller = new Poller(providers);
     private tooltip = new HoverTooltip();
+    private loggedFailures = new Map<AgentId, string>();
     private states: AgentState[] = [];
     private timerId: number | null = null;
     private busy = false;
@@ -94,6 +95,7 @@ class LimitsIndicator {
             const states = await this.poller.poll(this.ctx, enabled);
             if (this.destroyed)
                 return;
+            this.logFailureChanges(states);
             this.states = states;
             this.lastPoll = Date.now();
             this.render();
@@ -101,6 +103,19 @@ class LimitsIndicator {
             console.error(`[agent-limits] poll failed: ${e}`);
         } finally {
             this.busy = false;
+        }
+    }
+
+    private logFailureChanges(states: AgentState[]): void {
+        for (const state of states) {
+            const message = state.failure ? `${state.failure.kind}: ${state.failure.message}` : '';
+            if (message === (this.loggedFailures.get(state.agent) ?? ''))
+                continue;
+            this.loggedFailures.set(state.agent, message);
+            if (message)
+                console.warn(`[agent-limits] ${state.title}: ${message}`);
+            else
+                console.log(`[agent-limits] ${state.title}: recovered`);
         }
     }
 

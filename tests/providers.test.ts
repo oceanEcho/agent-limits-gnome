@@ -68,9 +68,41 @@ describe('cursor', () => {
         expect(result.notes).toEqual(['Team limit: $52.58 of $1300.00']);
     });
 
-    it('maps 401 to unauthorized', async () => {
-        const { ctx } = fakeContext({ files, http: () => ({ status: 401, text: '' }) });
-        await expect(cursorProvider.fetch(ctx)).rejects.toMatchObject({ kind: 'unauthorized' });
+    it('retries a transient rejection once', async () => {
+        let usageCalls = 0;
+        const { ctx } = fakeContext({
+            files,
+            http: r => {
+                if (r.url.endsWith('GetPlanInfo'))
+                    return { status: 200, text: fixture('cursor-plan.json') };
+                usageCalls += 1;
+                return usageCalls === 1
+                    ? { status: 403, text: '<html>Forbidden</html>' }
+                    : { status: 200, text: fixture('cursor-usage.json') };
+            },
+        });
+        const result = await cursorProvider.fetch(ctx);
+        expect(usageCalls).toBe(2);
+        expect(result.windows).toHaveLength(2);
+    });
+
+    it('reports an expired session only for Connect unauthenticated errors', async () => {
+        const expired = fakeContext({
+            files,
+            http: () => ({ status: 401, text: '{"code":"unauthenticated","message":"Not logged in"}' }),
+        });
+        await expect(cursorProvider.fetch(expired.ctx)).rejects.toMatchObject({ kind: 'unauthorized' });
+        expect(expired.requests.filter(r => r.url.endsWith('GetCurrentPeriodUsage'))).toHaveLength(2);
+    });
+
+    it('treats other rejections as transient errors', async () => {
+        const { ctx } = fakeContext({ files, http: () => ({ status: 403, text: '<html>Forbidden</html>' }) });
+        await expect(cursorProvider.fetch(ctx)).rejects.toMatchObject({ kind: 'error', message: 'Cursor API: HTTP 403' });
+        const denied = fakeContext({ files, http: () => ({ status: 403, text: '{"code":"permission_denied"}' }) });
+        await expect(cursorProvider.fetch(denied.ctx)).rejects.toMatchObject({
+            kind: 'error',
+            message: 'Cursor API: HTTP 403 (permission_denied)',
+        });
     });
 
     it('distinguishes not installed from logged out', async () => {

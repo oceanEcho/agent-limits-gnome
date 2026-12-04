@@ -108,6 +108,25 @@ export class GioContext implements ProviderContext {
         }
     }
 
+    sleep(ms: number): Promise<void> {
+        return new Promise((resolve, reject) => {
+            if (this.cancellable.is_cancelled()) {
+                reject(new Error('Cancelled'));
+                return;
+            }
+            let cancelId = 0;
+            const timer = GLib.timeout_add(GLib.PRIORITY_DEFAULT, ms, () => {
+                this.cancellable.disconnect(cancelId);
+                resolve();
+                return GLib.SOURCE_REMOVE;
+            });
+            cancelId = this.cancellable.connect(() => {
+                GLib.source_remove(timer);
+                reject(new Error('Cancelled'));
+            });
+        });
+    }
+
     destroy(): void {
         this.cancellable.cancel();
         this.session.abort();

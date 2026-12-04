@@ -44,6 +44,7 @@ export function fakeContext(options: FakeOptions = {}) {
         findProgram(name) {
             return options.programs?.includes(name) ? `/usr/bin/${name}` : null;
         },
+        async sleep() {},
         async run(argv) {
             if (!options.run)
                 throw new Error('exec disabled');
