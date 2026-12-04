@@ -5,10 +5,13 @@ import Clutter from 'gi://Clutter';
 
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
+import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
+import { AlertTracker, type Alert } from './core/alerts.js';
 import { formatPercent, formatReset, levelOf, panelSegment, type PanelPart, type Thresholds } from './core/format.js';
+import { formatPace, paceOf } from './core/pace.js';
 import { Poller } from './core/poller.js';
 import type { AgentId, AgentState, LimitWindow } from './core/types.js';
 import { GioContext } from './io/gio.js';
@@ -34,6 +37,8 @@ class LimitsIndicator {
     private poller = new Poller(providers);
     private tooltip = new HoverTooltip();
     private loggedFailures = new Map<AgentId, string>();
+    private alerts = new AlertTracker();
+    private source: MessageTray.Source | null = null;
     private states: AgentState[] = [];
     private timerId: number | null = null;
     private busy = false;
@@ -99,11 +104,32 @@ class LimitsIndicator {
             this.states = states;
             this.lastPoll = Date.now();
             this.render();
+            const alerts = this.alerts.update(states, this.thresholds, this.lastPoll);
+            if (this.settings.get_boolean('notifications'))
+                alerts.forEach(alert => this.notify(alert));
         } catch (e) {
             console.error(`[agent-limits] poll failed: ${e}`);
         } finally {
             this.busy = false;
         }
+    }
+
+    private notify(alert: Alert): void {
+        if (!this.source) {
+            this.source = new MessageTray.Source({ title: this.extension.metadata.name, iconName: 'dialog-information-symbolic' });
+            this.source.connect('destroy', () => {
+                this.source = null;
+            });
+            Main.messageTray.add(this.source);
+        }
+        const notification = new MessageTray.Notification({
+            source: this.source,
+            title: alert.title,
+            body: alert.body,
+            iconName: alert.kind === 'reset' ? 'emblem-ok-symbolic' : 'dialog-warning-symbolic',
+            urgency: alert.kind === 'exhausted' ? MessageTray.Urgency.HIGH : MessageTray.Urgency.NORMAL,
+        });
+        this.source.addNotification(notification);
     }
 
     private logFailureChanges(states: AgentState[]): void {
@@ -193,6 +219,9 @@ class LimitsIndicator {
             const reset = formatReset(window.resetsAt, now);
             if (reset)
                 row.add_child(new St.Label({ text: reset, style_class: 'agent-limits-dim' }));
+            const pace = this.paceLabel(window, now);
+            if (pace)
+                row.add_child(pace);
             box.add_child(row);
         }
         if (state.data)
@@ -254,12 +283,27 @@ class LimitsIndicator {
         bar.add_child(fill);
         column.add_child(bar);
 
+        const details = new St.BoxLayout({ style_class: 'agent-limits-details' });
         const reset = formatReset(window.resetsAt, now);
         if (reset)
-            column.add_child(new St.Label({ text: reset, style_class: 'agent-limits-dim' }));
+            details.add_child(new St.Label({ text: reset, style_class: 'agent-limits-dim', x_expand: true }));
+        const pace = this.paceLabel(window, now);
+        if (pace)
+            details.add_child(pace);
+        if (details.get_n_children() > 0)
+            column.add_child(details);
 
         item.add_child(column);
         this.menu.addMenuItem(item);
+    }
+
+    /** Projection label; highlighted when the limit would run out before it resets. */
+    private paceLabel(window: LimitWindow, now: number): St.Label | null {
+        const pace = paceOf(window, now);
+        const text = formatPace(pace);
+        if (!text)
+            return null;
+        return new St.Label({ text, style_class: pace?.kind === 'over' ? 'agent-limits-warn' : 'agent-limits-dim' });
     }
 
     private addText(text: string, styleClass: string): void {
@@ -285,6 +329,8 @@ class LimitsIndicator {
             this.settings.disconnect(id);
         this.ctx.destroy();
         this.tooltip.hide();
+        this.source?.destroy(MessageTray.NotificationDestroyedReason.SOURCE_CLOSED);
+        this.source = null;
         this.button.destroy();
     }
 }

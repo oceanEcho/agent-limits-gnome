@@ -14,9 +14,14 @@ Hovering an agent in either style shows a tooltip with every window, its usage a
 
 - every limit window of the agent (5 hours, week, month, billing period) with a progress bar;
 - time until each window resets;
+- a pace forecast: at the current rate of use, either the expected usage by the reset ("~40% by reset") or, highlighted, when the limit will run out ("runs out in ~3 d 11 h");
 - plan, team spend limits and budgets;
 - a link to the agent's usage page (click the agent name);
 - "Refresh now" and "Settings" actions.
+
+The tooltip shows the same forecast. The forecast assumes the rate since the window started stays the same, and is hidden during the first 3% of a window.
+
+Desktop notifications are sent when a limit reaches the red threshold, when it runs out, and when it resets after heavy use (it was at least yellow or exhausted). The first poll after login only records the current state, so restarting the session does not repeat old notifications.
 
 Data refreshes on a timer (every 60 seconds by default) and when the menu is opened if it is older than 30 seconds. If a request fails, the last received values are shown and marked as outdated.
 
@@ -67,6 +72,7 @@ Open the preferences from the indicator menu or with `gnome-extensions prefs age
 - panel style: Text or Rings, and whether to show numbers next to the rings;
 - polling interval (30 to 3600 seconds);
 - yellow and red thresholds;
+- notifications on or off;
 - which agents to show.
 
 ## Development
@@ -103,7 +109,7 @@ The virtual monitor is 1600x900; the indicator sits around x = 1250..1400.
 
 ```
 src/
-  core/        types, polling with timeouts and caching, formatting; no GI imports
+  core/        types, polling with timeouts and caching, formatting, pace forecast, notification rules; no GI imports
   providers/   one module per agent
   io/gio.ts    ProviderContext implementation on Soup 3 and Gio
   ui/          progress ring icon (Cairo) and hover tooltip

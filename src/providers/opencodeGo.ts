@@ -1,4 +1,5 @@
 import { formatCents } from '../core/format.js';
+import { monthBefore } from '../core/pace.js';
 import type { Provider } from '../core/provider.js';
 import { ProviderError, type AgentLimits, type LimitWindow } from '../core/types.js';
 
@@ -26,10 +27,15 @@ interface UsageLimits {
     } | null;
 }
 
-const GO_WINDOWS: [keyof NonNullable<NonNullable<UsageLimits['data']>['go']>, string][] = [
-    ['rolling', '5 hours'],
-    ['weekly', 'Week'],
-    ['monthly', 'Month'],
+const HOUR_MS = 3_600_000;
+
+type GoKey = keyof NonNullable<NonNullable<UsageLimits['data']>['go']>;
+
+/** Monthly windows renew on the subscription day, so their length depends on the month. */
+const GO_WINDOWS: [GoKey, string, (resetsAt: number) => number][] = [
+    ['rolling', '5 hours', () => 5 * HOUR_MS],
+    ['weekly', 'Week', () => 7 * 24 * HOUR_MS],
+    ['monthly', 'Month', resetsAt => resetsAt - monthBefore(resetsAt)],
 ];
 
 export function parseUsageLimits(json: UsageLimits, now: number): AgentLimits {
@@ -37,10 +43,18 @@ export function parseUsageLimits(json: UsageLimits, now: number): AgentLimits {
     if (!data)
         throw new ProviderError('unauthorized', 'Not signed in to OpenCode Console, run opencode auth login');
     const windows: LimitWindow[] = [];
-    for (const [key, label] of GO_WINDOWS) {
+    for (const [key, label, duration] of GO_WINDOWS) {
         const w = data.go?.[key];
-        if (w)
-            windows.push({ id: key, label, percent: w.percent, resetsAt: w.resetsAt, limited: w.limited });
+        if (w) {
+            windows.push({
+                id: key,
+                label,
+                percent: w.percent,
+                resetsAt: w.resetsAt,
+                durationMs: duration(w.resetsAt),
+                limited: w.limited,
+            });
+        }
     }
     (data.budgets ?? []).forEach((b, i) => {
         if (b.limit > 0) {

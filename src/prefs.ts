@@ -43,6 +43,15 @@ export default class AgentLimitsPreferences extends ExtensionPreferences {
         colors.add(this.spinRow(settings, 'crit-threshold', 'Red from', 1, 100, 5));
         page.add(colors);
 
+        const alerts = new Adw.PreferencesGroup({ title: 'Notifications' });
+        const notify = new Adw.SwitchRow({
+            title: 'Notify about limits',
+            subtitle: 'When a limit reaches the red threshold, runs out, or resets after heavy use',
+        });
+        settings.bind('notifications', notify, 'active', Gio.SettingsBindFlags.DEFAULT);
+        alerts.add(notify);
+        page.add(alerts);
+
         const agents = new Adw.PreferencesGroup({ title: 'Agents' });
         for (const provider of providers) {
             const row = new Adw.SwitchRow({ title: provider.title });

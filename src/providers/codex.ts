@@ -48,6 +48,7 @@ function apiWindows(limit: ApiRateLimit | null | undefined, prefix: string, labe
             label: labelPrefix + windowLabel(w.limit_window_seconds),
             percent: w.used_percent,
             resetsAt: w.reset_at ? w.reset_at * 1000 : undefined,
+            durationMs: w.limit_window_seconds * 1000,
             limited: w.used_percent >= 100,
         }));
 }
@@ -74,6 +75,7 @@ function logWindow(w: LogWindow, id: string, now: number): LimitWindow {
         label: windowLabel(w.window_minutes * 60),
         percent: expired ? 0 : w.used_percent,
         resetsAt,
+        durationMs: w.window_minutes * 60_000,
         limited: !expired && w.used_percent >= 100,
     };
 }

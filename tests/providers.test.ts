@@ -20,7 +20,7 @@ describe('codex', () => {
         expect(requests[0].headers).toMatchObject({ Authorization: 'Bearer cx-token', 'ChatGPT-Account-Id': 'acc' });
         expect(result.plan).toBe('prolite');
         expect(result.windows).toEqual([
-            { id: 'main-0', label: 'Week', percent: 87, resetsAt: 1796889558000, limited: false },
+            { id: 'main-0', label: 'Week', percent: 87, resetsAt: 1796889558000, durationMs: 604800000, limited: false },
         ]);
     });
 

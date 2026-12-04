@@ -7,6 +7,8 @@ export interface LimitWindow {
     percent: number;
     /** Unix epoch, milliseconds. */
     resetsAt?: number;
+    /** Length of the window, so that it started at `resetsAt - durationMs`. */
+    durationMs?: number;
     limited: boolean;
 }
 

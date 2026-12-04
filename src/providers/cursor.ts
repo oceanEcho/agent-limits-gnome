@@ -7,6 +7,7 @@ const API = 'https://api2.cursor.sh/aiserver.v1.DashboardService';
 const DASHBOARD_URL = 'https://cursor.com/dashboard?tab=usage';
 
 interface PeriodUsage {
+    billingCycleStart?: string;
     billingCycleEnd?: string;
     planUsage?: {
         autoPercentUsed?: number;
@@ -27,10 +28,12 @@ interface PlanInfo {
 
 export function parseCursorUsage(usage: PeriodUsage, plan: PlanInfo | null, now: number): AgentLimits {
     const resetsAt = usage.billingCycleEnd ? Number(usage.billingCycleEnd) : undefined;
+    const startsAt = usage.billingCycleStart ? Number(usage.billingCycleStart) : undefined;
+    const durationMs = resetsAt !== undefined && startsAt !== undefined ? resetsAt - startsAt : undefined;
     const windows: LimitWindow[] = [];
     const add = (id: string, label: string, percent: number | undefined) => {
         if (percent !== undefined)
-            windows.push({ id, label, percent, resetsAt, limited: percent >= 100 });
+            windows.push({ id, label, percent, resetsAt, durationMs, limited: percent >= 100 });
     };
     add('auto', 'Cursor models', usage.planUsage?.autoPercentUsed);
     add('api', 'Other models', usage.planUsage?.apiPercentUsed);

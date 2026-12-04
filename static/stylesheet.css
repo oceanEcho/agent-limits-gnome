@@ -56,6 +56,15 @@
   min-width: 280px;
 }
 
+.agent-limits-details {
+  spacing: 12px;
+}
+
+.agent-limits-details .agent-limits-warn,
+.agent-limits-tooltip-row .agent-limits-warn {
+  font-size: 0.9em;
+}
+
 .agent-limits-dim {
   font-size: 0.9em;
   color: #9a9996;

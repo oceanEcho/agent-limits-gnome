@@ -25,7 +25,7 @@ CI (`.github/workflows/ci.yml`) runs typecheck, test, build and zip packaging. C
 
 ## Architecture
 
-- `src/core/` is plain TypeScript with no `gi://` or `resource://` imports: types (`types.ts`), the I/O interface (`io.ts`), polling with a timeout that keeps the last good result (`poller.ts`), formatting (`format.ts`).
+- `src/core/` is plain TypeScript with no `gi://` or `resource://` imports: types (`types.ts`), the I/O interface (`io.ts`), polling with a timeout that keeps the last good result (`poller.ts`), formatting (`format.ts`), the pace forecast (`pace.ts`) and the notification rules (`alerts.ts`).
 - `src/providers/` has one module per agent. A provider reaches the outside world only through `ProviderContext` (HTTP, reading files, listing directories, finding and running programs), so providers are tested under Node without GNOME.
 - `src/io/gio.ts` is the only `ProviderContext` implementation, built on Soup 3 and Gio.
 - `src/ui/` holds panel widgets: the nested progress ring icon drawn with Cairo (`ringIcon.ts`, geometry in `src/core/rings.ts`) and the hover tooltip (`tooltip.ts`).
@@ -42,6 +42,8 @@ CI (`.github/workflows/ci.yml`) runs typecheck, test, build and zip packaging. C
 - Agent tokens are never logged and never end up in error messages, caches or fixtures. Fixtures in `tests/fixtures/` are anonymized (email, user_id, account_id and organization ids replaced).
 - The panel shows the worst window of an agent, or every window when `AgentLimits.separatePools` is set (independent quotas, such as Cursor models and other models in Cursor).
 - Providers report expected failures with `ProviderError`: `not-installed` (the agent is hidden from the panel), `unauthorized` (data is dropped, the menu says what to do), `error` (previous data stays, marked as outdated).
+- Providers set `LimitWindow.durationMs` whenever the window length is known; the pace forecast needs it together with `resetsAt`.
+- `AlertTracker` treats the first result for a window as a baseline and ignores stale states, so a relogin or a failed poll never produces notifications. Notifications go through one `MessageTray.Source` that is created lazily and destroyed in `disable()`.
 - Everything in the repository is in English: UI strings, messages, comments, documentation.
 - New logic in `core/` and `providers/` is covered by tests in `tests/`.
 
