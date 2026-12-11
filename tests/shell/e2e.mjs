@@ -153,15 +153,23 @@ try {
         await waitFor('demo agent back', () => textOf('demo') === '62%', 10_000);
     });
 
-    await step('disable and enable (as on screen lock) start the app again', async () => {
+    await step('a limit reached while disabled (as on screen lock) is reported after enable', async () => {
+        await waitFor('demo at 62% before lock', () => textOf('demo') === '62%');
         const starts = (log().match(/\[agent-limits\] started/g) ?? []).length;
         execFileSync('gnome-extensions', ['disable', uuid]);
         await waitFor('agents gone', () => {
             const info = execFileSync('gnome-extensions', ['info', uuid], { encoding: 'utf8' });
             return /State: (INACTIVE|DISABLED)/.test(info);
         });
+        // The watcher is gone with the app instance, so this change is unseen until enable.
+        const script = `${config}/demo-agent.sh`;
+        writeFileSync(script, readFileSync(script, 'utf8').replace('"percent": 62', '"percent": 100'));
         execFileSync('gnome-extensions', ['enable', uuid]);
-        await waitFor('started again', () => (log().match(/\[agent-limits\] started/g) ?? []).length > starts, 10_000);
+        await waitFor('limit reached after enable', () => (log().match(/\[agent-limits\] started/g) ?? []).length > starts
+            && (state().alerts ?? []).some(title => title.includes('limit reached')), 10_000);
+        copyFileSync(`${root}/examples/demo-agent.sh`, script);
+        chmodSync(script, 0o755);
+        await waitFor('demo back at 62%', () => textOf('demo') === '62%', 10_000);
     });
 
     await step('a symlinked install (pnpm install-ext) reloads after each build', async () => {

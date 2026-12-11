@@ -21,7 +21,7 @@ Hovering an agent in either style shows a tooltip with every window, its usage a
 
 The tooltip shows the same forecast. The forecast assumes the rate since the window started stays the same, and is hidden during the first 3% of a window.
 
-Desktop notifications are sent when a limit reaches the red threshold, when it runs out, and when it resets after heavy use (it was at least yellow or exhausted). The first poll after login only records the current state, so restarting the session does not repeat old notifications.
+Desktop notifications are sent when a limit reaches the red threshold, when it runs out, and when it resets after heavy use (it was at least yellow or exhausted). The first poll after login only records the current state, so restarting the session does not repeat old notifications. Locking the screen turns the extension off; the baseline is kept and checked again on unlock, so a limit that was reached or reset while the screen was locked is still reported once.
 
 Data refreshes on a timer (every 60 seconds by default) and when the menu is opened if it is older than 30 seconds. If a request fails, the last received values are shown and marked as outdated.
 
