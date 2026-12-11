@@ -36,6 +36,81 @@ test('run rejects for a missing program', async () => {
     ctx.destroy();
 });
 
+function readTrimmed(path: string): string {
+    const [ok, bytes] = GLib.file_get_contents(path);
+    if (!ok)
+        throw new Error(`cannot read ${path}`);
+    return new TextDecoder().decode(bytes).trim();
+}
+
+/** A zombie still has a /proc entry; it is not running. */
+function running(pid: string): boolean {
+    try {
+        const text = readTrimmed(`/proc/${pid}/stat`);
+        const state = text.slice(text.lastIndexOf(')') + 2).split(' ')[0];
+        return state !== 'Z';
+    } catch {
+        return false;
+    }
+}
+
+function criticalsDuring<T>(fn: () => Promise<T>): Promise<{ result: T; criticals: string[] }> {
+    const criticals: string[] = [];
+    const id = GLib.log_set_handler('GLib-GIO', GLib.LogLevelFlags.LEVEL_CRITICAL, (_domain, _level, message) => {
+        criticals.push(message);
+    });
+    return fn().then(
+        result => ({ result, criticals }),
+        error => {
+            GLib.log_remove_handler('GLib-GIO', id);
+            throw error;
+        },
+    ).then(value => {
+        GLib.log_remove_handler('GLib-GIO', id);
+        return value;
+    });
+}
+
+test('run reports a signal and does not call get_exit_status', async () => {
+    const ctx = new GioContext();
+    const { criticals } = await criticalsDuring(() =>
+        assertRejects(ctx.run(['bash', '-c', 'kill -TERM $$']), /killed by signal 15/));
+    assertEqual(criticals, [], 'GLib-GIO criticals');
+    ctx.destroy();
+});
+
+test('run times out without waiting for grandchildren, and kills them', async () => {
+    const ctx = new GioContext(400);
+    const leaderFile = `${dir}/timeout-leader`;
+    const grandFile = `${dir}/timeout-grand`;
+    const started = Date.now();
+    const { criticals } = await criticalsDuring(() => assertRejects(
+        ctx.run(['bash', '-c', `echo $$ > '${leaderFile}'; sleep 5 & echo $! > '${grandFile}'; wait`]),
+        /timed out after 0\.4 s/));
+    const elapsed = Date.now() - started;
+    if (elapsed > 2000)
+        throw new Error(`run() returned after ${elapsed} ms; a grandchild kept the pipes open`);
+    assertEqual(criticals, [], 'GLib-GIO criticals');
+    const grand = readTrimmed(grandFile);
+    const leader = readTrimmed(leaderFile);
+    await waitUntil(() => !running(grand) && !running(leader), 2000, 'the command and its child to exit');
+    ctx.destroy();
+});
+
+test('destroy() stops a running command and the children that inherited its pipes', async () => {
+    const ctx = new GioContext(10_000);
+    const grandFile = `${dir}/destroy-grand`;
+    const pending = ctx.run(['bash', '-c', `sleep 30 & echo $! > '${grandFile}'; wait`]);
+    await waitUntil(() => GLib.file_test(grandFile, GLib.FileTest.EXISTS), 2000, 'the grandchild pid');
+    const grand = readTrimmed(grandFile);
+    const started = Date.now();
+    ctx.destroy();
+    await assertRejects(pending, /[Cc]ancelled/);
+    if (Date.now() - started > 2000)
+        throw new Error('destroy() left run() waiting on a child process');
+    await waitUntil(() => !running(grand), 2000, `grandchild ${grand} to exit`);
+});
+
 test('findProgram checks PATH and candidates', () => {
     const ctx = new GioContext();
     assertEqual(ctx.findProgram('sh', []) !== null, true, 'sh on PATH');

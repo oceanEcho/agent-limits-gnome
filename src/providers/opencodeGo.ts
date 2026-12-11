@@ -91,7 +91,13 @@ export const opencodeGoProvider: Provider = {
         ]);
         if (!bin)
             throw new ProviderError('not-installed', 'OpenCode is not installed');
-        const result = await ctx.run([bin, 'api', 'GET', ROUTE]);
+        let result;
+        try {
+            result = await ctx.run([bin, 'api', 'GET', ROUTE]);
+        } catch (e) {
+            const message = e instanceof Error ? e.message : String(e);
+            throw new ProviderError('error', `opencode api: ${message}`);
+        }
         if (result.status !== 0) {
             const reason = (result.stderr || result.stdout).trim().split('\n')[0] || `exit code ${result.status}`;
             throw new ProviderError('error', `opencode api: ${reason}`);

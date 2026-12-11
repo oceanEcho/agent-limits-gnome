@@ -12,7 +12,52 @@ Gio._promisify(Gio.Subprocess.prototype, 'communicate_utf8_async', 'communicate_
 
 const HTTP_TIMEOUT_S = 15;
 const COMMAND_TIMEOUT_MS = 15_000;
+const PIPE_FLAGS = Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE;
+const SILENCE = Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE;
 const decoder = new TextDecoder();
+
+function timeoutMessage(ms: number): string {
+    const seconds = ms / 1000;
+    const text = Number.isInteger(seconds) ? String(seconds) : seconds.toFixed(1);
+    return `timed out after ${text} s`;
+}
+
+/** setsid(1) exits on its own when it cannot exec the command; keep Gio's spawn error instead. */
+function executionError(stderr: string, program: string): Error | null {
+    const match = /^setsid: failed to execute .+: (.+)\n?$/.exec(stderr);
+    if (!match)
+        return null;
+    return new Error(`Failed to execute child process “${program}” (${match[1]})`);
+}
+
+/** Process group from `/proc/pid/stat` (field pgrp), or null if the process is already gone. */
+async function processGroup(pid: string): Promise<string | null> {
+    try {
+        const [contents] = await Gio.File.new_for_path(`/proc/${pid}/stat`).load_contents_async(null);
+        const text = decoder.decode(contents);
+        const end = text.lastIndexOf(')');
+        if (end < 0)
+            return null;
+        return text.slice(end + 2).split(' ')[2] ?? null;
+    } catch {
+        return null;
+    }
+}
+
+function signalGroup(pid: string): void {
+    try {
+        const killer = Gio.Subprocess.new(['kill', '-KILL', '--', `-${pid}`], SILENCE);
+        killer.wait_async(null, (source, result) => {
+            try {
+                source?.wait_finish(result);
+            } catch {
+                // The group was already gone, or kill(1) failed.
+            }
+        });
+    } catch {
+        // No kill(1). The direct child is still stopped below.
+    }
+}
 
 function isNotFound(e: unknown): boolean {
     return e instanceof GLib.Error && e.matches(Gio.IOErrorEnum, Gio.IOErrorEnum.NOT_FOUND);
@@ -23,6 +68,12 @@ export class GioContext implements ProviderContext {
     readonly home = GLib.get_home_dir();
     private session = new Soup.Session({ timeout: HTTP_TIMEOUT_S, user_agent: 'agent-limits-gnome' });
     private cancellable = new Gio.Cancellable();
+    /** setsid(1), so a timed-out command can be signalled together with its children. */
+    private readonly groupLeader: string | null;
+
+    constructor(private readonly commandTimeoutMs = COMMAND_TIMEOUT_MS) {
+        this.groupLeader = GLib.find_program_in_path('setsid');
+    }
 
     env(name: string): string | null {
         return GLib.getenv(name);
@@ -89,22 +140,78 @@ export class GioContext implements ProviderContext {
     }
 
     async run(argv: string[]): Promise<CommandResult> {
-        const proc = Gio.Subprocess.new(argv,
-            Gio.SubprocessFlags.STDOUT_PIPE | Gio.SubprocessFlags.STDERR_PIPE);
-        let timer: number | null = GLib.timeout_add(GLib.PRIORITY_DEFAULT, COMMAND_TIMEOUT_MS, () => {
+        if (this.cancellable.is_cancelled())
+            throw new Error('Cancelled');
+        const program = argv[0];
+        if (!program)
+            throw new Error('No command given');
+        // setsid execs the command in a new session, so the child is its own
+        // process-group leader. A timeout can then signal the group: force_exit()
+        // alone leaves grandchildren that inherited the pipes, and communicate()
+        // waits until those pipes close.
+        const spawnArgv = this.groupLeader ? [this.groupLeader, '--', ...argv] : argv;
+        const proc = Gio.Subprocess.new(spawnArgv, PIPE_FLAGS);
+        const pid = proc.get_identifier();
+        const cancel = new Gio.Cancellable();
+        const cancelId = this.cancellable.connect(() => cancel.cancel());
+        let timedOut = false;
+        let stopping: Promise<void> | null = null;
+        const stop = (): Promise<void> => (stopping ??= this.stopCommand(proc, pid));
+        let timer: number | null = GLib.timeout_add(GLib.PRIORITY_DEFAULT, this.commandTimeoutMs, () => {
             timer = null;
-            proc.force_exit();
+            timedOut = true;
+            void stop();
+            // Unblock communicate() even if a grandchild is still holding the pipes.
+            cancel.cancel();
             return GLib.SOURCE_REMOVE;
         });
         try {
-            const [stdout, stderr] = await proc.communicate_utf8_async(null, this.cancellable);
-            return { status: proc.get_exit_status(), stdout: stdout ?? '', stderr: stderr ?? '' };
+            const [stdout, stderr] = await proc.communicate_utf8_async(null, cancel);
+            const out = stdout ?? '';
+            const err = stderr ?? '';
+            // get_exit_status() is only valid when the process exited. A signal
+            // (our SIGKILL, a crash, OOM) fails that check and logs a GLib critical.
+            if (!proc.get_if_exited()) {
+                if (timedOut)
+                    throw new Error(timeoutMessage(this.commandTimeoutMs));
+                if (proc.get_if_signaled())
+                    throw new Error(`killed by signal ${proc.get_term_sig()}`);
+                throw new Error('command did not exit normally');
+            }
+            const status = proc.get_exit_status();
+            if (this.groupLeader && status !== 0) {
+                const failed = executionError(err, program);
+                if (failed)
+                    throw failed;
+            }
+            return { status, stdout: out, stderr: err };
         } catch (e) {
-            proc.force_exit();
+            await stop();
+            if (timedOut)
+                throw new Error(timeoutMessage(this.commandTimeoutMs));
             throw e;
         } finally {
             if (timer !== null)
                 GLib.source_remove(timer);
+            this.cancellable.disconnect(cancelId);
+        }
+    }
+
+    /**
+     * SIGKILL the direct child. When it leads its process group, signal the
+     * group too. Any other group might be the Shell's, so a pid that is not
+     * the leader is never used as a group id.
+     */
+    private async stopCommand(proc: Gio.Subprocess, pid: string | null): Promise<void> {
+        if (this.groupLeader && pid && /^[0-9]+$/.test(pid)) {
+            const group = await processGroup(pid);
+            if (group === pid)
+                signalGroup(pid);
+        }
+        try {
+            proc.force_exit();
+        } catch {
+            // Already reaped.
         }
     }
 

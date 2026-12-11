@@ -149,4 +149,19 @@ describe('opencode go', () => {
         expect(error).toBeInstanceOf(ProviderError);
         expect(error.message).toBe('opencode api: service not running');
     });
+
+    it('reports a timeout or a signal instead of an exit code', async () => {
+        const timedOut = fakeContext({
+            programs: ['opencode'],
+            run: () => { throw new Error('timed out after 15 s'); },
+        });
+        await expect(opencodeGoProvider.fetch(timedOut.ctx)).rejects.toEqual(
+            new ProviderError('error', 'opencode api: timed out after 15 s'));
+        const killed = fakeContext({
+            programs: ['opencode'],
+            run: () => { throw new Error('killed by signal 11'); },
+        });
+        await expect(opencodeGoProvider.fetch(killed.ctx)).rejects.toEqual(
+            new ProviderError('error', 'opencode api: killed by signal 11'));
+    });
 });
