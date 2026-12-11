@@ -1,5 +1,6 @@
 import { windowLabel } from './format.js';
 import type { ProviderContext } from './io.js';
+import { httpsUrl } from './url.js';
 import type { Provider } from './provider.js';
 import { ProviderError, type AgentLimits, type FailureKind, type LimitWindow } from './types.js';
 
@@ -77,10 +78,16 @@ export function parseConfig(text: string, builtins: readonly Provider[] = []): A
             errors.push(`${where} (${id}) needs "title" and "short"`);
             return;
         }
+        let usageUrl: string | undefined;
+        if (nonEmpty(entry.usageUrl)) {
+            usageUrl = httpsUrl(entry.usageUrl);
+            if (!usageUrl)
+                errors.push(`${where} (${id}).usageUrl must be an https URL`);
+        }
         agents.push({
             id, title, short,
             command: entry.command,
-            usageUrl: nonEmpty(entry.usageUrl) ? entry.usageUrl : undefined,
+            usageUrl,
         });
     });
     return { agents, errors };

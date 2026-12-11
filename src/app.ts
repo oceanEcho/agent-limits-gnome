@@ -15,6 +15,7 @@ import { formatPercent, formatReset, levelOf, panelSegment, type PanelPart, type
 import { formatPace, paceOf } from './core/pace.js';
 import { Poller } from './core/poller.js';
 import type { AgentId, AgentState, LimitWindow } from './core/types.js';
+import { httpsUrl } from './core/url.js';
 import type { AppInstance, Host } from './host.js';
 import { GioContext } from './io/gio.js';
 import { watchDirectory, type Watch } from './io/watch.js';
@@ -405,10 +406,15 @@ class LimitsIndicator implements AppInstance {
     }
 
     private openUrl(url: string): void {
+        const safe = httpsUrl(url);
+        if (!safe) {
+            console.error('[agent-limits] refused to open a usage URL that is not https');
+            return;
+        }
         try {
-            Gio.AppInfo.launch_default_for_uri(url, global.create_app_launch_context(0, -1));
+            Gio.AppInfo.launch_default_for_uri(safe, global.create_app_launch_context(0, -1));
         } catch (e) {
-            console.error(`[agent-limits] cannot open ${url}: ${e}`);
+            console.error(`[agent-limits] cannot open ${safe}: ${e}`);
         }
     }
 

@@ -130,7 +130,7 @@ Agents that are not built in, or built-in ones whose data source changed (a new 
 | `title` | name in the tooltip and menu |
 | `short` | tag shown in the panel in text style, two or three letters |
 | `command` | program and arguments, run without a shell. A leading `~/` is expanded. Use absolute paths: GNOME Shell does not see the `PATH` of your terminal |
-| `usageUrl` | optional, opened by clicking the agent name in the menu |
+| `usageUrl` | optional https URL, opened by clicking the agent name in the menu. Any other value is ignored and listed with the other problems in `agents.json` |
 
 The command must finish within 15 seconds and print one JSON object to stdout:
 

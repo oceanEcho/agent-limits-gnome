@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { ProviderError } from '../src/core/types.js';
 import { codexProvider } from '../src/providers/codex.js';
 import { cursorProvider } from '../src/providers/cursor.js';
-import { opencodeGoProvider } from '../src/providers/opencodeGo.js';
+import { opencodeGoProvider, parseUsageLimits } from '../src/providers/opencodeGo.js';
 import { HOME, fakeContext, fixture } from './fakeContext.js';
 
 const codexAuth = JSON.stringify({ tokens: { access_token: 'cx-token', account_id: 'acc' } });
@@ -130,6 +130,17 @@ describe('opencode go', () => {
             ['Month', 70, false],
         ]);
         expect(result.usageUrl).toContain('opencode.ai/console');
+    });
+
+    it('drops a usage URL that is not https and still returns the limits', () => {
+        const body = JSON.parse(fixture('opencode-limits.json')) as { data: { workspace: { usageURL: string } } };
+        expect(parseUsageLimits(body, 0).usageUrl).toMatch(/^https:\/\//);
+        for (const usageURL of ['file:///etc/passwd', 'javascript:alert(1)', 'http://opencode.ai/console']) {
+            body.data.workspace.usageURL = usageURL;
+            const result = parseUsageLimits(body, 0);
+            expect(result.usageUrl).toBeUndefined();
+            expect(result.windows.length).toBeGreaterThan(0);
+        }
     });
 
     it('treats missing console login as unauthorized', async () => {

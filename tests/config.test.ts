@@ -39,6 +39,26 @@ describe('parseConfig', () => {
         expect(parseConfig('{').errors[0]).toMatch(/^agents.json is not valid JSON/);
         expect(parseConfig('[]').errors).toEqual(['agents.json must be an object with an "agents" array']);
     });
+
+    it('keeps only https usage URLs and still accepts the agent', () => {
+        const config = parseConfig(JSON.stringify({ agents: [
+            { ...claude, usageUrl: ' HTTPS://Claude.ai/settings/usage ' },
+            { id: 'gemini', title: 'Gemini', short: 'Gm', command: ['g'], usageUrl: 'file:///etc/passwd' },
+            { id: 'copilot', title: 'Copilot', short: 'Cp', command: ['c'], usageUrl: 'javascript:alert(1)' },
+            { id: 'http-agent', title: 'Http', short: 'Ht', command: ['h'], usageUrl: 'http://example.com/usage' },
+        ] }));
+        expect(config.errors).toEqual([
+            'agents[1] (gemini).usageUrl must be an https URL',
+            'agents[2] (copilot).usageUrl must be an https URL',
+            'agents[3] (http-agent).usageUrl must be an https URL',
+        ]);
+        expect(config.agents.map(agent => [agent.id, agent.usageUrl])).toEqual([
+            ['claude-code', 'https://claude.ai/settings/usage'],
+            ['gemini', undefined],
+            ['copilot', undefined],
+            ['http-agent', undefined],
+        ]);
+    });
 });
 
 describe('loadProviders', () => {
