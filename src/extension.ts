@@ -38,6 +38,12 @@ export default class AgentLimitsExtension extends Extension {
     private module: AppModule | null = null;
     private instance: AppInstance | null = null;
     private version = '';
+    /**
+     * Plain data kept across disable/enable. Screen lock destroys the app
+     * instance; the notification baseline has to outlive it. Not a GObject,
+     * signal or main-loop source, and replaced rather than grown.
+     */
+    private session: Record<string, unknown> = {};
 
     enable(): void {
         this.enabled = true;
@@ -55,6 +61,8 @@ export default class AgentLimitsExtension extends Extension {
         this.stopInstance();
         this.module = null;
         this.version = '';
+        // `session` stays. It holds notification baselines so the next enable can
+        // report a limit that was reached or reset while the screen was locked.
     }
 
     private get appFile(): Gio.File {
@@ -140,6 +148,7 @@ export default class AgentLimitsExtension extends Extension {
     private host(version: string): Host {
         return {
             version,
+            session: this.session,
             reload: () => {
                 if (!this.enabled)
                     return;

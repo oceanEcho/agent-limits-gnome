@@ -6,13 +6,22 @@ export interface Host {
     reload(): void;
     /** Identifies the loaded build: the modification time of `app.js`. */
     readonly version: string;
+    /**
+     * Plain data owned by the Extension object. It survives disable/enable
+     * (screen lock) and hot reload, and is gone when the Shell process exits.
+     * Optional so an older loader, still running until the next login, does not crash.
+     */
+    readonly session?: Record<string, unknown>;
 }
 
 export interface AppInstance {
     destroy(): void;
 }
 
-/** The contract between the loader and `app.js`. Changing it requires a relogin. */
+/**
+ * The contract between the loader and `app.js`. Removing or renaming a field
+ * requires a relogin. An optional field is safe while an older loader is still running.
+ */
 export interface AppModule {
     start(extension: Extension, host: Host): AppInstance;
 }

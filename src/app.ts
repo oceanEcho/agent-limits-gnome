@@ -9,7 +9,7 @@ import * as MessageTray from 'resource:///org/gnome/shell/ui/messageTray.js';
 import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
-import { AlertTracker, type Alert } from './core/alerts.js';
+import { alertsFromSession, saveAlerts, type Alert, type AlertTracker } from './core/alerts.js';
 import { configDir, loadProviders } from './core/config.js';
 import { formatPercent, formatReset, levelOf, panelSegment, type PanelPart, type Thresholds } from './core/format.js';
 import { formatPace, paceOf } from './core/pace.js';
@@ -34,6 +34,20 @@ function timeOf(ms: number): string {
     return GLib.DateTime.new_from_unix_local(Math.floor(ms / 1000))?.format('%H:%M') ?? '';
 }
 
+/**
+ * The loader's session bag when this build of the loader is running. Until the
+ * next login the previous loader is still in memory and does not pass one;
+ * the Extension instance itself survives disable/enable, so the bag lives on it.
+ */
+function sessionBag(extension: Extension, host: Host): Record<string, unknown> {
+    if (host.session)
+        return host.session;
+    const carrier = extension as Extension & { agentLimitsSession?: Record<string, unknown> };
+    if (!carrier.agentLimitsSession)
+        carrier.agentLimitsSession = {};
+    return carrier.agentLimitsSession;
+}
+
 /** Called by the loader (extension.js) on enable and after every change of this file. */
 export function start(extension: Extension, host: Host): AppInstance {
     return new LimitsIndicator(extension, host);
@@ -52,7 +66,10 @@ class LimitsIndicator implements AppInstance {
     private tooltip = new HoverTooltip();
     private loggedFailures = new Map<AgentId, string>();
     private loggedConfigErrors = '';
-    private alerts = new AlertTracker();
+    private session: Record<string, unknown>;
+    private alerts: AlertTracker;
+    /** Titles notified by this instance. The headless Shell test reads them from the state file. */
+    private alertTitles: string[] = [];
     private source: MessageTray.Source | null = null;
     private states: AgentState[] = [];
     private timerId: number | null = null;
@@ -61,6 +78,8 @@ class LimitsIndicator implements AppInstance {
     private lastPoll = 0;
 
     constructor(private extension: Extension, private host: Host) {
+        this.session = sessionBag(extension, host);
+        this.alerts = alertsFromSession(this.session);
         try {
             this.init();
         } catch (e) {
@@ -140,6 +159,7 @@ class LimitsIndicator implements AppInstance {
                 text: panelSegment(s, this.thresholds).parts.map(p => p.text).join(' '),
                 failure: s.failure?.kind ?? null,
             })),
+            alerts: this.alertTitles,
         };
         try {
             GLib.file_set_contents(path, JSON.stringify(state));
@@ -180,8 +200,11 @@ class LimitsIndicator implements AppInstance {
             this.logFailureChanges(states);
             this.states = states;
             this.lastPoll = Date.now();
-            this.render();
             const alerts = this.alerts.update(states, this.thresholds, this.lastPoll);
+            this.persistAlerts();
+            if (this.settings.get_boolean('notifications'))
+                this.alertTitles.push(...alerts.map(alert => alert.title));
+            this.render();
             if (this.settings.get_boolean('notifications'))
                 alerts.forEach(alert => this.notify(alert));
         } catch (e) {
@@ -412,7 +435,13 @@ class LimitsIndicator implements AppInstance {
         }
     }
 
+    private persistAlerts(): void {
+        saveAlerts(this.session, this.alerts);
+    }
+
     destroy(): void {
+        if (!this.destroyed)
+            this.persistAlerts();
         this.destroyed = true;
         if (this.timerId !== null)
             GLib.source_remove(this.timerId);
