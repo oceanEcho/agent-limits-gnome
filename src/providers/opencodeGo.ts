@@ -2,6 +2,7 @@ import { formatCents } from '../core/format.js';
 import { monthBefore } from '../core/pace.js';
 import type { Provider } from '../core/provider.js';
 import { ProviderError, type AgentLimits, type LimitWindow } from '../core/types.js';
+import { httpsUrl } from '../core/url.js';
 
 const ROUTE = '/api/experimental/usage/limits';
 
@@ -75,7 +76,7 @@ export function parseUsageLimits(json: UsageLimits, now: number): AgentLimits {
         agent: 'opencode-go',
         windows,
         notes: data.workspace?.name ? [`Workspace: ${data.workspace.name}`, ...notes] : notes,
-        usageUrl: data.workspace?.usageURL,
+        usageUrl: httpsUrl(data.workspace?.usageURL),
         updatedAt: now,
     };
 }
