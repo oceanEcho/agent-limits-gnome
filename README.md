@@ -151,6 +151,7 @@ The command must finish within 15 seconds and print one JSON object to stdout:
 - `label` defaults to a name derived from `durationSeconds` ("5 hours", "Week", "Month"); `limited` defaults to `percent >= 100`.
 - `separatePools: true` means the windows are independent quotas, so the panel shows each of them instead of only the fullest one.
 - On an expected failure, print `{"error": {"kind": "unauthorized", "message": "Run claude login"}}`. `kind` is `unauthorized` (the agent is signed out; old data is dropped), `not-installed` (the agent is hidden) or `error` (temporary; the last data stays, marked as outdated). A non-zero exit without such an object counts as `error`, with the last line of stderr as the message.
+- If the command is still running after 15 seconds, the extension stops it and the child processes it started, and reports a timeout. A command ended by a signal is reported as killed by that signal.
 
 `examples/` has a working demo: copy `demo-agent.sh` and `agents.json` from there into `~/.config/agent-limits/`. Problems with `agents.json` are listed in the Agents section of the preferences and in the Shell journal.
 

@@ -83,6 +83,15 @@ describe('commandProvider', () => {
         const { ctx } = fakeContext({ run: () => { throw new Error('No such file or directory'); } });
         await expect(commandProvider(claude).fetch(ctx)).rejects.toMatchObject({ kind: 'error', message: expect.stringContaining('Cannot run') });
     });
+
+    it('reports a timeout or a signal from the command', async () => {
+        const timedOut = fakeContext({ run: () => { throw new Error('timed out after 15 s'); } });
+        await expect(commandProvider(claude).fetch(timedOut.ctx)).rejects.toEqual(
+            new ProviderError('error', 'Cannot run /home/user/bin/claude-limits: timed out after 15 s'));
+        const killed = fakeContext({ run: () => { throw new Error('killed by signal 9'); } });
+        await expect(commandProvider(claude).fetch(killed.ctx)).rejects.toEqual(
+            new ProviderError('error', 'Cannot run /home/user/bin/claude-limits: killed by signal 9'));
+    });
 });
 
 describe('parseCommandOutput', () => {
